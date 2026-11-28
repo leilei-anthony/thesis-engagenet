@@ -1,6 +1,12 @@
 # Proposal defense: storyboard
 
-For the proposal defense. The slot is 25–30 minutes. The panel is the same as at the OCE: Tiam-Lee (chair), Gonda, Antioquia, and Dr. Azcarraga. Everything here is taken from the manuscript (`dlsu-manuscript/main.pdf`), as of 20 Nov 2026.
+For the proposal defense. The slot is 25–30 minutes. The panel is the same as at the OCE: Tiam-Lee (chair), Gonda, Antioquia, and Dr. Azcarraga. Everything here is taken from the manuscript (`dlsu-manuscript/main.pdf`), as of 26 Nov 2026.
+
+**26 Nov: related works woven through the talk.**
+- There is no Related Works slide any more. Each work comes up on the slide where the story needs it, and the method slides cite who used each approach before (Doc Jay, 03:45 and 06:12). "Where each related work appears" below lists them.
+- The talk no longer mirrors the manuscript. The preliminary study moved into Part 1, as the last of the work that leads to the gap, and its five gaps now open the method.
+- Footers name the part of the talk, not the manuscript chapter.
+- The running order and the dividers, headers, citations and figures tables are renumbered. Specs further down keep the numbers in their own headings; the running order's "Spec" column points to them.
 
 **20 Nov: reordered after Doc Jay's run-through.**
 - The talk now tells a story instead of following the chapters.
@@ -27,9 +33,9 @@ For the proposal defense. The slot is 25–30 minutes. The panel is the same as 
 
 **Supporting material**
 - **Draft deck:** a Slides artifact built from this storyboard, with a spoken script in its speaker notes: https://claude.ai/artifact/CHCZWgqMGpUeaNYN25XpLt (private).
-  - Rebuilt on 20 Nov in the new order.
+  - Rebuilt on 20 Nov in the new order, and on 26 Nov with the related works woven through.
   - It downloads as PPTX, and Canva can import PPTX. It is still a backbone: rebuild the slides in your own design and words.
-- **Timing:** 34 main slides and 4 part dividers take about 25:20. Slides marked ✂ (15, 19 and 32) save 2:00, which brings the talk to about 23:20.
+- **Timing:** 33 main slides and 4 part dividers take about 25:05. Slides marked ✂ (17, 18 and 22) save 2:00, which brings the talk to about 23:05.
 - **Images:**
   - All are in `figures/`, on white backgrounds.
   - In Canva, use Uploads → Upload files, then drag the image onto the slide.
@@ -51,30 +57,33 @@ For the proposal defense. The slot is 25–30 minutes. The panel is the same as 
 
 | Comment (time in the recording) | Where |
 |---|---|
-| Tell it as a story, not in chapter order: domain → related works → gap → problem → objectives with scope (00:21) | The running order below |
+| Tell it as a story, not in chapter order: domain → related works → gap → problem → objectives with scope (00:21) | The running order below. Since 26 Nov the related works sit inside the story instead of on one slide (see "Where each related work appears") |
 | No separate theory section; bring in each concept where it is used (03:45) | Working definitions moved to backup (B15). Terms are defined where they first appear (see "The narrative") |
 | "Why does it matter?" can be your first slide (05:09) | Slide 3 |
-| Cite every statement you can (02:52, 06:12) | "Cite on slide" table |
-| The research question must not be answerable by yes or no (08:30) | Slide 9. Revised on 22–23 Nov into three questions, none answerable by yes or no, now in §1.1 and §4.1; to send to Doc Jay for comment |
-| Objectives word for word; drop only "To" (10:09) | Slides 9–14 |
-| Scope and limitations per objective, e.g. one slide each (11:13); keep the general one hidden (37:06) | Slides 10–14; B16 |
+| Cite every statement you can, and who used an approach before you adopt it (02:52, 06:12) | "Cite on slide" table; the method slides cite the work each approach comes from |
+| The research question must not be answerable by yes or no (08:30) | Slide 11. Revised on 22–23 Nov into three questions, none answerable by yes or no, now in §1.1 and §4.1; to send to Doc Jay for comment |
+| Objectives word for word; drop only "To" (10:09) | Slides 11–16 |
+| Scope and limitations per objective, e.g. one slide each (11:13); keep the general one hidden (37:06) | Slides 12–16; B16 |
 | Bring up the definition of engagement: how the three kinds differ, and where the study comes in (13:49) | Slide 3 |
-| A dedicated EngageNet slide: labels, number of people, male/female, task, setup (14:12, 17:24) | Slide 18 |
-| A line separating the position-based and content-based rules (15:27) | Slide 20 (`selection-rules.png`, now grouped) |
-| Be ready: what the changepoint is computed on (19:39) | Slide 21; "Be ready", question 1 |
-| Be ready: how k-BOCPD differs from k-Changepoint (21:54) | Slide 24; "Be ready", question 3 |
-| A visual explaining mean + change and mean + self-similarity (24:45) | Slide 26 |
+| A dedicated EngageNet slide: labels, number of people, male/female, task, setup (14:12, 17:24) | Slide 21 |
+| A line separating the position-based and content-based rules (15:27) | Slide 23 (`selection-rules.png`, grouped). The two kinds are first defined on slide 6 |
+| Be ready: what the changepoint is computed on (19:39) | Slide 24; "Be ready", question 1 |
+| Be ready: how k-BOCPD differs from k-Changepoint (21:54) | Slide 27; "Be ready", question 3 |
+| A visual explaining mean + change and mean + self-similarity (24:45) | Slide 29 |
 | Interpretation table: too much, hide it as a backup (25:49) | B14 |
-| Preliminary work: pass through the three papers (27:35) | Slide 29 |
-| **Main comment:** explain the changepoint technically, "as simple as you can", including how it knows it found something (29:04, 31:56) | Slides 21–24; "Be ready" |
-| Calendar: only the work still to do (31:03) | Slide 33; full calendar as B17 |
-| Citations on the related-works table; a long table can be a backup screenshot (50:31) | Slide 6; B18 |
+| Preliminary work: pass through the three papers (27:35) | Slide 7, now in Part 1 next to Resurreccion (2024) |
+| **Main comment:** explain the changepoint technically, "as simple as you can", including how it knows it found something (29:04, 31:56) | Slides 24–27; "Be ready" |
+| Calendar: only the work still to do (31:03) | Slide 32; full calendar as B17 |
+| Citations on the related-works table; a long table can be a backup screenshot (50:31) | Each work is now cited on the slide where it is used. The overview table is B21, and Table 2.4 is B18 |
 | Keep your OCE slides on the algorithms ready (51:19) | B20 |
 
-## Running order (20 Nov, story order)
+## Running order (26 Nov, related works woven through)
+
+*Replaces the 20 Nov order, which had a Related Works slide and a Synthesis slide in Part 1, and the preliminary work in Part 4.*
 
 "Spec" points to the slide notes further down:
-- **"20 Nov: …"** is under "New and changed slides (20 Nov)" just below.
+- **"26 Nov: …"** is under "New and changed slides (26 Nov)".
+- **"20 Nov: …"** is under "New and changed slides (20 Nov)".
 - **"19 Nov: …"** is under "Slide specs added 19 Nov".
 - **A number** is under "Main slides".
 
@@ -84,43 +93,65 @@ For the proposal defense. The slot is 25–30 minutes. The panel is the same as 
 | 2 | How the OCE revisions were addressed | 2 | 0:45 | |
 | D1 | *Divider, Part 1: "If a classifier can see only a few frames of a student's video, which should it see?"* | Part dividers | 0:10 | |
 | 3 | Why does it matter? Engagement's three kinds, and which one this study is about | 20 Nov: slide 3 | 1:00 | |
-| 4 | How engagement is detected from video: the webcam is the sensor, observers' ratings are the labels | 19 Nov: Background 2 (figure moved to slide 18) | 0:45 | |
-| 5 | Which frames does the classifier see? | 19 Nov: Background 3 | 0:45 | |
-| 6 | Related works: the review narrows to how frames are used | 19 Nov: Review, plus 20 Nov: slide 6 | 1:00 | |
-| 7 | Synthesis: only this study has matched budgets and a random control | 4 | 0:30 | |
-| 8 | What is still unknown: two comparisons that could not say why, and the problem | 19 Nov: Background 4 | 0:45 | |
+| 4 | How engagement is detected from video: the webcam is the sensor, observers' ratings are the labels | 26 Nov: slide 4 | 0:45 | |
+| 5 | Which frames does the classifier see? Models improved; how frames reach them stayed fixed | 26 Nov: slide 5 | 0:45 | |
+| 6 | Does the choice of frames matter? In video understanding, yes; for engagement, untested | 26 Nov: slide 6 | 0:45 | |
+| 7 | What has been tried: Resurreccion (2024), then your three papers | 26 Nov: slide 7 | 0:45 | |
+| 8 | Highest macro F1 with three velocity-peak frames (ICCE 2026) | 9 | 0:45 | |
+| 9 | Only the Random Forest improved significantly (ICCE 2026) | 10 | 0:45 | |
+| 10 | What is still unknown: the problem, the closest work, and the two confounds | 26 Nov: slide 10 | 0:45 | |
 | D2 | *Divider, Part 2: "What does the study ask, and what does it cover?"* | Part dividers | 0:05 | |
-| 9 | Research questions and general objective | 20 Nov: slide 9 | 0:45 | |
-| 10 | Objective 1: features, and their scope | 20 Nov: slides 10–14 | 0:25 | |
-| 11 | Objective 2: frame selection, and its scope | 20 Nov: slides 10–14 | 0:25 | |
-| 12 | Objective 3: temporal representation, and its scope | 20 Nov: slides 10–14 | 0:25 | |
-| 13 | Objective 4: classifiers and task, and their scope | 20 Nov: slides 10–14 | 0:25 | |
-| 14 | Objective 5: best combination, and the limits of the conclusions | 20 Nov: slides 10–14 | 0:25 | |
-| 15 | Significance | 19 Nov: Significance | 0:30 | ✂ |
+| 11 | Research questions and general objective | 20 Nov: slide 9 | 0:45 | |
+| 12 | Objective 1: features, and their scope | 20 Nov: slides 10–14 | 0:25 | |
+| 13 | Objective 2: frame selection, and its scope | 20 Nov: slides 10–14 | 0:25 | |
+| 14 | Objective 3: temporal representation, and its scope | 20 Nov: slides 10–14 | 0:25 | |
+| 15 | Objective 4: classifiers and task, and their scope | 20 Nov: slides 10–14 | 0:25 | |
+| 16 | Objective 5: best combination, and the limits of the conclusions | 20 Nov: slides 10–14 | 0:25 | |
+| 17 | Significance | 19 Nov: Significance; 26 Nov: slide 17 | 0:30 | ✂ |
 | D3 | *Divider, Part 3: "How will the comparison be made fair?"* | Part dividers | 0:05 | |
-| 16 | Conceptual framework | 19 Nov: Conceptual framework | 0:45 | |
-| 17 | Thirteen conditions, four classifiers | 12 | 1:00 | |
-| 18 | EngageNet: who was recorded, doing what, where, and how it was labeled | 20 Nov: slide 18 | 1:00 | |
-| 19 | Pipeline | 15 | 0:45 | ✂ |
-| 20 | The five rules on one clip: position-based, control, content-based | 20 Nov: slide 20 | 1:00 | |
-| 21 | k-Changepoint step by step: how velocity is computed | 20 Nov: slide 21 | 1:15 | |
-| 22 | k-Changepoint keeps the k highest velocity peaks | 14 | 0:45 | |
-| 23 | k-BOCPD step by step: run length and the score | 20 Nov: slide 23 | 1:15 | |
-| 24 | One clip, two content rules: fast movement vs. lasting change | 20 Nov: slide 24 | 1:00 | |
-| 25 | Four ways to combine the frames, two readouts for the LSTM | 16 | 0:45 | |
-| 26 | Mean + change and mean + self-similarity on a small example | 20 Nov: slide 26 | 1:00 | |
-| 27 | 254 comparisons, fixed in advance | 17 | 1:00 | |
-| 28 | Ethics | 19 | 0:45 | |
-| D4 | *Divider, Part 4: "What has been seen so far, and what remains?"* | Part dividers | 0:05 | |
-| 29 | Preliminary work: three papers | 8 (shortened) | 0:30 | |
-| 30 | Highest macro F1 with three velocity-peak frames (ICCE 2026) | 9 | 0:45 | |
-| 31 | Only the Random Forest improved significantly (ICCE 2026) | 10 | 0:45 | |
-| 32 | Five gaps and the design change for each | 11 | 0:45 | ✂ |
-| 33 | Remaining work: the planned steps | 20 Nov: slide 33 | 0:30 | |
-| 34 | Back to the question, and thanks | 19 Nov: closing | 0:20 | |
-| | **Total** | | **≈ 25:20** | ≈ 23:20 after the ✂ cuts |
+| 18 | Five gaps in the preliminary study, and the design change for each | 11; 26 Nov: slide 18 | 0:45 | ✂ |
+| 19 | Conceptual framework | 19 Nov: Conceptual framework | 0:45 | |
+| 20 | Thirteen conditions, four classifiers | 12 | 1:00 | |
+| 21 | EngageNet: who was recorded, doing what, where, and how it was labeled | 20 Nov: slide 18; 26 Nov: slide 21 | 1:00 | |
+| 22 | Pipeline | 15 | 0:45 | ✂ |
+| 23 | The five rules on one clip: position-based, control, content-based | 20 Nov: slide 20 | 1:00 | |
+| 24 | k-Changepoint step by step: how velocity is computed | 20 Nov: slide 21 | 1:15 | |
+| 25 | k-Changepoint keeps the k highest velocity peaks | 14 | 0:45 | |
+| 26 | k-BOCPD step by step: run length and the score | 20 Nov: slide 23 | 1:15 | |
+| 27 | One clip, two content rules: fast movement vs. lasting change | 20 Nov: slide 24 | 1:00 | |
+| 28 | Four ways to combine the frames, two readouts for the LSTM | 16; 26 Nov: slide 28 | 1:00 | |
+| 29 | Mean + change and mean + self-similarity on a small example | 20 Nov: slide 26 | 1:00 | |
+| 30 | 254 comparisons, fixed in advance | 17 | 1:00 | |
+| 31 | Ethics | 19 | 0:45 | |
+| D4 | *Divider, Part 4: "What remains to be done?"* | Part dividers | 0:05 | |
+| 32 | Remaining work: the planned steps | 20 Nov: slide 33 | 0:30 | |
+| 33 | Back to the question, and thanks | 19 Nov: closing | 0:20 | |
+| | **Total** | | **≈ 25:05** | ≈ 23:05 after the ✂ cuts |
 
-**Backups** B1–B20 follow a "Backup" divider (see "Backup slides"). New on 20 Nov:
+### Where each related work appears (26 Nov)
+
+Every work from Chapter 2 now comes up where the story needs it. Short citations go on the slide; numbers marked "notes" are only in the speaker notes.
+
+| Ch. 2 section | Works | Slide |
+|---|---|---|
+| 2.1 Automated detection | D'Mello & Kory, 2015; Abedi & Khan, 2021; Bosch et al., 2016 | 4 |
+| | Whitehill et al., 2014 (r = 0.85) | 5 |
+| 2.2 Datasets | Gupta et al., 2016 (DAiSEE); Singh et al., 2023 (EngageNet) | 4; why EngageNet on 21 |
+| 2.3 Classification approaches | Gupta et al., 2016; Selim et al., 2022; Singh et al., 2023; Abedi & Khan, 2024 | 5 |
+| | Abedi & Khan, 2024; Vedernikov et al., 2024 (landmarks; a few signals can match many) | 12 and 22, notes |
+| 2.4 Vision-language models | Tang et al., 2025 (VLMs see only a few frames) | 6, 17 |
+| | Teotia et al., 2024; Goyal et al., 2026 (preprint) | 17; B6 |
+| 2.5 Frame selection in video understanding | Wang et al., 2016; Korbar et al., 2019; Tang et al., 2025; Brkić et al., 2025 | 6; Wang et al. again on 23 (positional) |
+| 2.6 Frame use in engagement | Singh et al., 2023 (20 segments); Abedi & Khan, 2021 (50 frames) | 5 |
+| | Resurreccion, 2024; Sityar & Azcarraga, 2026a and 2026b; Carandang et al., 2026 | 7–9 |
+| | Meng et al., 2019 (learned attention over all frames) | 13 |
+| | Abedi et al., 2024 (order of states barely mattered) | 28 |
+| | Abedi & Khan, 2024 (sampling rate only) | 10, notes |
+| 2.7 Temporal representation | Karpathy et al., 2014; Ng et al., 2015 | 28 |
+| | Wang et al., 2016 (frame differences); Junejo et al., 2011 (self-similarity) | 14, 28, 29 |
+| 2.8 Synthesis | Table 2.5 (`positioning.png`) | 10 |
+
+**Backups** B1–B21 follow a "Backup" divider (see "Backup slides"). New on 26 Nov: B21, the related-works overview table (the 20 Nov Related Works slide), placed next to B18. New on 20 Nov:
 - B14: interpretation;
 - B15: working definitions;
 - B16: general scope;
@@ -129,16 +160,16 @@ For the proposal defense. The slot is 25–30 minutes. The panel is the same as 
 - B19: `bocpd-score.png`;
 - B20: OCE algorithm slides.
 
-### Part dividers (20 Nov)
+### Part dividers (20 Nov; renamed 26 Nov)
 
-Four parts replace the five chapters. Each divider shows its question and a four-step bar marking where the talk is.
+Four parts replace the five chapters. Each divider shows its question and a four-step bar marking where the talk is: The problem · The question · The method · The plan.
 
 | Part | Question on the divider | Slides |
 |---|---|---|
-| 1 | If a classifier can see only a few frames of a student's video, which should it see? (the hook) | 3–8 |
-| 2 | What does the study ask, and what does it cover? | 9–15 |
-| 3 | How will the comparison be made fair? | 16–28 |
-| 4 | What has been seen so far, and what remains? | 29–34 |
+| 1 | If a classifier can see only a few frames of a student's video, which should it see? (the hook) | 3–10 |
+| 2 | What does the study ask, and what does it cover? | 11–17 |
+| 3 | How will the comparison be made fair? | 18–31 |
+| 4 | What remains to be done? | 32–33 |
 
 ### Headers (20 Nov, in your style)
 
@@ -146,56 +177,89 @@ Each content slide has a short header in blue (#004AAD, IBM Plex Sans bold). Und
 
 | # | Header | # | Header |
 |---|---|---|---|
-| 2 | OCE Revisions | 18 | Dataset: EngageNet |
-| 3 | Why does it matter? | 19 | Feature Extraction |
-| 4 | How is engagement detected from video? | 20 | Frame Selection Rules |
-| 5 | Which frames does the classifier see? | 21 | k-Changepoint: Computing Velocity |
-| 6 | Related Works | 22 | k-Changepoint: Selecting Frames |
-| 7 | Synthesis | 23 | k-BOCPD: Finding Lasting Changes |
-| 8 | What is still unknown? | 24 | Velocity Peaks vs. k-BOCPD |
-| 9 | Research Questions | 25 | Frame Combinations |
-| 10–14 | Objective 1 … Objective 5 | 26 | Change and Self-Similarity |
-| 15 | Significance | 27 | Evaluation |
-| 16 | Conceptual Framework | 28 | Ethical Considerations |
-| 17 | Research Design | 29 | Preliminary Work |
-| | | 30 | Preliminary Results |
-| | | 31 | Tests Against SME |
-| | | 32 | From Gaps to Design |
-| | | 33 | Remaining Work |
-| | | 34 | Back to the Question |
+| 2 | OCE Revisions | 18 | From Gaps to Design |
+| 3 | Why does it matter? | 19 | Conceptual Framework |
+| 4 | How is engagement detected from video? | 20 | Research Design |
+| 5 | Which frames does the classifier see? | 21 | Dataset: EngageNet |
+| 6 | Does the choice of frames matter? | 22 | Feature Extraction |
+| 7 | What has been tried | 23 | Frame Selection Rules |
+| 8 | Preliminary Results | 24 | k-Changepoint: Computing Velocity |
+| 9 | Tests Against SME | 25 | k-Changepoint: Selecting Frames |
+| 10 | What is still unknown? | 26 | k-BOCPD: Finding Lasting Changes |
+| 11 | Research Questions | 27 | Velocity Peaks vs. k-BOCPD |
+| 12–16 | Objective 1 … Objective 5 | 28 | Frame Combinations |
+| 17 | Significance | 29 | Change and Self-Similarity |
+| | | 30 | Evaluation |
+| | | 31 | Ethical Considerations |
+| | | 32 | Remaining Work |
+| | | 33 | Back to the Question |
 
-### The narrative (20 Nov)
+**Footers (26 Nov):** the part name (The problem, The question, The method, The plan), followed by the slide's citations when they aren't already in its body. No chapter or section numbers on the slides; those are in the speaker notes.
 
-The talk follows Doc Jay's order:
-1. The general domain: why engagement matters, and how it is detected from video.
-2. The specific problem: which frames a classifier sees.
-3. Related works, then the gap.
-4. The research question and the objectives, each with its scope, then the significance.
-5. The method.
-6. The preliminary evidence and the remaining work.
+### The narrative (26 Nov)
+
+The talk follows Doc Jay's order, with the related works inside the story rather than in a section of their own:
+1. The general domain: why engagement matters (3), and how it is detected from video (4).
+2. The specific problem: which frames a classifier sees (5), and whether that choice matters (6).
+3. What has been tried, ending at the gap: Resurreccion and your three papers (7), the preliminary results (8–9), and what is still unknown (10).
+4. The research questions and the objectives, each with its scope, then the significance (11–17).
+5. The method, opened by the preliminary study's five gaps (18–31).
+6. The remaining work, and back to the question (32–33).
+
+The preliminary results now come before the research questions. They are the last piece of evidence that leads to the gap, so the panel hears "here is what the pilot showed, and here is why it can't answer the question" before hearing the question.
 
 Keep these devices when you rebuild, even if you change the wording.
 
 - **The hook.** The Part 1 divider asks: "If a classifier can see only a few frames of a student's video, which should it see?" The last slide answers it: the study compares content, position and chance at equal budgets.
 - **The running example: a brief glance away.** It is made up, never EngageNet data, and it is grounded in §3.4. It appears:
   - on slide 5, as a strip in which three evenly spaced frames miss it;
-  - on slide 20, where the position-based rules are separated from the content-based ones;
-  - on slide 24, where velocity peaks keep the glances and k-BOCPD keeps the lasting moves;
-  - on slide 34, as the brief-vs.-lasting question.
+  - on slide 23, where the position-based rules are separated from the content-based ones;
+  - on slide 27, where velocity peaks keep the glances and k-BOCPD keeps the lasting moves;
+  - on slide 33, as the brief-vs.-lasting question.
 - **Concepts where they are used** (Doc Jay, 03:45):
   - engagement and its three kinds: slide 3;
   - observer-rated engagement: slide 4;
-  - position-based and content-based selection, and the frame budget k: slides 5 and 20;
-  - velocity and changepoint: slide 21;
-  - run length and BOCPD: slide 23;
-  - temporal representation: slide 25.
+  - position-based and content-based selection: slide 6, from the video-understanding work that introduced them, then slide 23;
+  - the frame budget k: slides 7–10, where both earlier comparisons used three frames, then slide 20;
+  - velocity and changepoint: slide 24;
+  - run length and BOCPD: slide 26;
+  - temporal representation: slide 28.
 
   The full list of definitions is backup B15.
+- **Related works where they are used** (Doc Jay, 06:12: "cite who used it before"): see "Where each related work appears". In the method, say where each approach comes from as you introduce it: positional from Temporal Segment Networks (23), BOCPD from Adams & MacKay and your TENCON paper (26), change and self-similarity from Wang et al. and Junejo et al. (28–29).
 - **Bridges.** The draft deck's scripts end with "Bridge to the next slide": one sentence that hands over to the next slide. Say it as you click.
 
-### Canva change list (from your 19 Nov order)
+### Canva change list (26 Nov, from the 20 Nov order)
 
-Your Canva deck follows the 19 Nov order (`Running order by chapter`). Work down this list.
+If your Canva deck already follows the 20 Nov order, work down this list. If it still follows the 19 Nov order, do the next list first.
+
+| 20 Nov # | Header | Action | New # |
+|---|---|---|---|
+| 1, 2 | Title; OCE Revisions | keep | 1, 2 |
+| D1 | Part 1 divider | **change:** the sections line, and the bar's part names (The problem · The question · The method · The plan) | D1 |
+| 3 | Why does it matter? | keep | 3 |
+| 4 | How is engagement detected from video? | **change:** the left bullets now cite D'Mello & Kory (2015), Abedi & Khan (2021) and Bosch et al. (2016) | 4 |
+| 5 | Which frames does the classifier see? | **change:** two columns, "What improved" and "What stayed fixed", above the glance strip; Whitehill et al. (2014) goes under the strip | 5 |
+| | Does the choice of frames matter? | **new** | 6 |
+| 6 | Related Works | **hide** as a backup; its rows are now on slides 4–7, 17, 21 and 28 | B21 |
+| 7 | Synthesis | **delete**; `positioning.png` moves to slide 10 | |
+| 8 | What is still unknown? | **change:** the problem statement at the top, `positioning.png` on the left, the two confounds on the right | 10 |
+| D2 | Part 2 divider | **change:** the bar's part names | D2 |
+| 9–14 | Research Questions; Objectives 1–5 | keep; on Objective 2, add (Meng et al., 2019) to "learning which frames to use" | 11–16 |
+| 15 | Significance | **change:** citations on the VLM line | 17 |
+| D3 | Part 3 divider | **change:** the sections line and the bar | D3 |
+| 16–28 | Conceptual Framework … Ethical Considerations | keep, three more slides up; on EngageNet (21), the new Labels row; on Frame Combinations (28), the evidence line under a smaller figure | 19–31 |
+| D4 | Part 4 divider | **change:** the question is now "What remains to be done?" | D4 |
+| 29 | Preliminary Work | **move** to Part 1 and **change** into "What has been tried": four cards, Resurreccion first | 7 |
+| 30, 31 | Preliminary Results; Tests Against SME | **move** to Part 1 | 8, 9 |
+| 32 | From Gaps to Design | **move** to open Part 3 | 18 |
+| 33, 34 | Remaining Work; Back to the Question | keep | 32, 33 |
+
+**On every slide:** replace the "Chapter n · §…" footer with the part name, plus the citations when the body has none.
+
+### Canva change list (19 Nov → 20 Nov)
+
+Your Canva deck followed the 19 Nov order (`Running order by chapter`). Work down this list.
 
 | 19 Nov # | Header | Action | New # |
 |---|---|---|---|
@@ -256,41 +320,105 @@ Your Canva deck follows the 19 Nov order (`Running order by chapter`). Work down
   - The VLM row ("Can reliably detect basic emotions, however not for engagement detection") is stronger than §2.4. Say instead: "models that recognized basic emotions well confused engaged and distracted behavior; no evidence yet of reliable engagement classification for individual students".
 - **Frame Combinations:** the caption under the figure repeats the figure's key. Delete it.
 
-### Cite on slide (20 Nov)
+### Cite on slide (26 Nov numbering)
 
 Short form on the slide; the full reference is in the manuscript.
 - **Two 2026 papers by Sityar & Azcarraga:** apacite labels them 2026a (ICCE) and 2026b (PERSUASIVE).
-- **Slides 1, 2, 9, 16, 17, 32, 33 and 34** need no citation: they show your own design, plan or question.
+- **Two 2024 papers by Abedi:** Abedi & Khan, 2024 (landmarks, graph network) and Abedi et al., 2024 (bag of states). Different author lists, so no a/b.
+- **Slides 1, 2, 11, 18, 19, 20, 32 and 33** need no citation: they show your own design, plan or question.
 
 | # | Citations |
 |---|---|
 | 3 | Fredricks et al., 2004 (the three kinds); D'Mello et al., 2017 (measured automatically) |
-| 4 | CHED, 2020 (flexible learning); Gupta et al., 2016 (DAiSEE); Singh et al., 2023 (EngageNet labels) |
-| 5 | Gupta et al., 2016 (57.9%); Selim et al., 2022 (67.5%); Whitehill et al., 2014; Korbar et al., 2019; Brkić et al., 2025 |
-| 6 | One per row. 2.1: Whitehill et al., 2014 (r = 0.85). 2.2: Singh et al., 2023; Gupta et al., 2016. 2.3: Gupta et al., 2016; Selim et al., 2022. 2.4: Teotia et al., 2024; Goyal et al., 2026 (preprint). 2.5: Wang et al., 2016; Korbar et al., 2019; Tang et al., 2025; Brkić et al., 2025. 2.6: Resurreccion, 2024; Sityar & Azcarraga, 2026a. 2.7: Karpathy et al., 2014; Ng et al., 2015; Junejo et al., 2011 |
-| 7 | Singh et al., 2023; Resurreccion, 2024; Sityar & Azcarraga, 2026a (these are inside `positioning.png`; nothing to add) |
-| 8 | Resurreccion, 2024; Sityar & Azcarraga, 2026a |
-| 10 | Lugaresi et al., 2019 (MediaPipe); Baltrušaitis et al., 2018 (OpenFace, left out) |
-| 11 | Wang et al., 2016 (positional); Adams & MacKay, 2007 (BOCPD); Killick et al., 2012 (PELT, left out) |
-| 12 | Wang et al., 2016 (frame differences); Junejo et al., 2011 (self-similarity) |
-| 13 | Hochreiter & Schmidhuber, 1997; Cortes & Vapnik, 1995; Breiman, 2001; Chawla et al., 2002 (SMOTE) |
-| 14 | McNemar, 1947; Holm, 1979; Lakens, 2017 |
-| 15 | Brkić et al., 2025; Tang et al., 2025 |
-| 18 | Singh et al., 2023 |
-| 19 | Lugaresi et al., 2019 (MediaPipe); Qin et al., 2020 (background removal) |
-| 20 | Wang et al., 2016 (positional); Truong et al., 2020; Adams & MacKay, 2007 |
-| 21 | Truong et al., 2020 (velocity as the simplest window-sliding changepoint). Eq. 4.1 itself is your own formula (B1) |
-| 22 | Truong et al., 2020 |
-| 23 | Adams & MacKay, 2007 |
-| 24 | Adams & MacKay, 2007; Truong et al., 2020 |
-| 25 | Wang et al., 2016; Junejo et al., 2011; Hochreiter & Schmidhuber, 1997 |
-| 26 | Wang et al., 2016 (frame differences); Junejo et al., 2011 (self-similarity) |
-| 27 | McNemar, 1947; Holm, 1979; Efron & Tibshirani, 1993; Lakens, 2017; Chicco & Jurman, 2020 (MCC) |
-| 28 | Singh et al., 2023 (user agreement); Republic Act No. 10173 (2012) |
-| 29 | Sityar & Azcarraga, 2026b (PERSUASIVE); Carandang et al., 2026 (TENCON); Sityar & Azcarraga, 2026a (ICCE) |
-| 30, 31 | Sityar & Azcarraga, 2026a |
+| 4 | CHED, 2020 (flexible learning); D'Mello & Kory, 2015 (more sensors); Abedi & Khan, 2021 (webcam); Bosch et al., 2016 (outside the lab); Gupta et al., 2016 (DAiSEE); Singh et al., 2023 (EngageNet labels) |
+| 5 | Gupta et al., 2016 (57.9%); Selim et al., 2022 (67.5%); Singh et al., 2023 (67.6%; 20 segments); Abedi & Khan, 2024 (71.2%, validation); Abedi & Khan, 2021 (50 frames); Whitehill et al., 2014 (r = 0.85) |
+| 6 | Wang et al., 2016 (TSN); Korbar et al., 2019 (SCSampler); Tang et al., 2025 (AKS); Brkić et al., 2025 |
+| 7 | Resurreccion, 2024; Sityar & Azcarraga, 2026b (PERSUASIVE); Carandang et al., 2026 (TENCON); Sityar & Azcarraga, 2026a (ICCE) |
+| 8, 9 | Sityar & Azcarraga, 2026a |
+| 10 | Singh et al., 2023; Resurreccion, 2024; Sityar & Azcarraga, 2026a (also inside `positioning.png`) |
+| 12 | Lugaresi et al., 2019 (MediaPipe); Baltrušaitis et al., 2018 (OpenFace, left out) |
+| 13 | Wang et al., 2016 (positional); Adams & MacKay, 2007 (BOCPD); Killick et al., 2012 (PELT, left out); Meng et al., 2019 (learned attention, left out) |
+| 14 | Wang et al., 2016 (frame differences); Junejo et al., 2011 (self-similarity) |
+| 15 | Hochreiter & Schmidhuber, 1997; Cortes & Vapnik, 1995; Breiman, 2001; Chawla et al., 2002 (SMOTE) |
+| 16 | McNemar, 1947; Holm, 1979; Lakens, 2017 |
+| 17 | Tang et al., 2025; Teotia et al., 2024; Goyal et al., 2026 (preprint) |
+| 21 | Singh et al., 2023; Gupta et al., 2016 (DAiSEE's skew) |
+| 22 | Lugaresi et al., 2019 (MediaPipe); Qin et al., 2020 (background removal) |
+| 23 | Wang et al., 2016 (positional); Truong et al., 2020; Adams & MacKay, 2007 |
+| 24 | Truong et al., 2020 (velocity as the simplest window-sliding changepoint). Eq. 4.1 itself is your own formula (B1) |
+| 25 | Truong et al., 2020 |
+| 26 | Adams & MacKay, 2007; say that your TENCON paper used BOCPD (Carandang et al., 2026) |
+| 27 | Adams & MacKay, 2007; Truong et al., 2020 |
+| 28 | Wang et al., 2016; Junejo et al., 2011; Hochreiter & Schmidhuber, 1997; Karpathy et al., 2014; Ng et al., 2015; Abedi et al., 2024 |
+| 29 | Wang et al., 2016 (frame differences); Junejo et al., 2011 (self-similarity) |
+| 30 | McNemar, 1947; Holm, 1979; Efron & Tibshirani, 1993; Lakens, 2017; Chicco & Jurman, 2020 (MCC) |
+| 31 | Singh et al., 2023 (user agreement); Republic Act No. 10173 (2012) |
+
+### New and changed slides (26 Nov)
+
+Numbers here are the 26 Nov ones.
+
+**Slide 4. "In video-based learning, the webcam is the sensor and observers' ratings are the labels"** · 0:45. *The 19 Nov "Background 2" spec, with §2.1 woven in.*
+- **On the slide,** left column:
+  - flexible learning, including online delivery (CHED, 2020);
+  - adding sensors helps, but needs extra equipment, and the gain shrinks in natural settings (D'Mello & Kory, 2015);
+  - a webcam is cheaper, widely available and less intrusive (Abedi & Khan, 2021), and face video works outside the lab (Bosch et al., 2016);
+  - observers label each clip: DAiSEE (Gupta et al., 2016); EngageNet, three observers per 10-second clip (Singh et al., 2023).
+
+  Right column: "What observers looked for", unchanged.
+- **If asked:** D'Mello & Kory reviewed 90 multimodal systems; combining modalities beat the best single one in 85% of them, by 9.83% on average, and by less on natural data.
+- **Source:** §1.1, §2.1, §2.2.
+
+**Slide 5. "Engagement classifiers improved through features and networks, while the way frames reach them stayed fixed"** · 0:45. *Replaces the 19 Nov "Background 3" spec.*
+- **On the slide:** two columns, then the glance strip.
+  - **What improved** (four-level accuracy): DAiSEE 57.9% (Gupta et al., 2016) → 67.5% (Selim et al., 2022); EngageNet 67.6% (Singh et al., 2023), and 71.2% on validation from facial landmarks alone (Abedi & Khan, 2024).
+  - **What stayed fixed:** every frame pooled into 20 segments (Singh et al., 2023); a fixed subsample of 50 frames (Abedi & Khan, 2021); none of these measured how much the choice matters.
+  - **Under the strip:** a few frames may carry the label: clip ratings were predicted from single-frame ratings, r = 0.85 (Whitehill et al., 2014). But which few?
+- **Don't say:** that 71.2% beats 67.6%. They are on different splits (validation and test).
+- **Source:** §2.1, §2.3, §2.6.
+
+**Slide 6. "In video understanding, which frames are kept changes the result"** · 0:45. *New. This is where position-based and content-based selection are first defined.*
+- **On the slide:** two cards, then two short points.
+  - **Position-based, where a frame is** (dark green, as the evenly spaced frames on slide 5): cover the video evenly. Temporal Segment Networks take one snippet from each equal segment (Wang et al., 2016).
+  - **Content-based, what happens in it** (blue): keep the most informative parts. On Sports-1M, SCSampler raised accuracy by 7% and cut computation more than 15 times (Korbar et al., 2019). For video VLMs, uniform sampling can miss important moments (Tang et al., 2025).
+  - **No rule is best everywhere:** for small VLMs, the best strategy differed between datasets and tasks (Brkić et al., 2025).
+  - **Not yet tested for engagement:** those videos show actions and events; engagement clips show subtle facial and postural behavior over 10 seconds.
+- **Don't say:** that frame selection has never been studied. It has, in video understanding.
+- **Source:** §2.5.
+
+**Slide 7. "One earlier comparison of frame selection rules, then three papers of mine that led to this question"** · 0:45. *Replaces spec 8 (Preliminary work) and moves it from Part 4.*
+- **On the slide:** four cards, in time order. Resurreccion's card is gray, since it isn't yours. The ICCE card is shaded, since its results come next.
+
+  | Card | What | Carried forward |
+  |---|---|---|
+  | Resurreccion (2024), DAiSEE | Targeted vs. Changepoint, three frames, four academic emotions | Changepoint slightly better for engagement and frustration |
+  | PERSUASIVE 2026, published (Sityar & Azcarraga, 2026b) | SME sampling, feature sets and label thresholds on DAiSEE | SME as the reference rule; threshold 3 |
+  | TENCON 2026, accepted (Carandang et al., 2026) | Quantum vs. classical classifiers; three frames per clip chosen by BOCPD | BOCPD, now tested against other rules |
+  | ICCE 2026, accepted (Sityar & Azcarraga, 2026a) | The preliminary study: SME (k = 3) vs. k-Changepoint (k = 3, 5, 7), four classifiers, EngageNet | Its results are next |
+
+- **Say:** Doc Jay's "pass through" still applies to your papers. Spend the time on Resurreccion and the ICCE card.
+- **Source:** §2.6, §5.1.1.
+
+**Slides 8 and 9.** Specs 9 and 10, unchanged, but now in Part 1: the preliminary results are evidence that leads to the gap, not a closing section. Slide 9 hands over to slide 10 with "But there's a bigger problem, and it applies to Resurreccion's study too."
+
+**Slide 10. "So it is not known whether choosing frames by content beats choosing them by position, or at random, when the same number is kept"** · 0:45. *Merges the 20 Nov slides 7 (Synthesis) and 8 (What is still unknown).*
+- **On the slide:** the problem statement of §1.1 at the top; `positioning.png` on the left; on the right, the two confounds:
+  - the rule, or the number of frames? Both comparisons tested the position-based rule only at three frames;
+  - better than chance? Neither had random selection as a control.
+- **Say:** point at the "Frame budgets" and "Random control" columns, then at the last row, this study.
+- **Source:** §1.1, §2.6, §2.8 (Table 2.5).
+
+**Slide 17 (Significance).** The VLM line now carries its evidence: VLMs also receive only a few frames (Tang et al., 2025) and do not yet classify an individual student's engagement reliably (Teotia et al., 2024; Goyal et al., 2026, preprint).
+
+**Slide 18 (From gaps to design).** Spec 11, moved from Part 4 to open the method. Open with: "In Part 1 you saw what the preliminary study couldn't separate. Each of its five gaps led to a change in the design."
+
+**Slide 21 (EngageNet).** The Labels row now reads "Four levels, from three observers (weighted κ 0.73–0.79); less skewed than DAiSEE (Gupta et al., 2016)". Say in one sentence why EngageNet (§2.2): the most participants with engagement levels, reported annotator agreement, a subject-independent split, and less skewed labels (only 5.7% of DAiSEE clips are in the two lowest levels).
+
+**Slide 28 (Frame combinations)** · now 1:00. Under a smaller figure, one line on the earlier evidence (§2.6, §2.7): combining frames added little over one frame or simple pooling in video classification (Karpathy et al., 2014: 60.9% vs. 59.3% for a single frame; Ng et al., 2015: LSTM 72.1% vs. max-pooling 71.7%), and shuffling the order of behavioral states barely changed engagement predictions (Abedi et al., 2024). None of it used 3–7 frames. Open the slide with that, so the four combinations answer an open question.
 
 ### New and changed slides (20 Nov)
+
+*Slide numbers in this section are the 20 Nov ones. The running order above maps them to the 26 Nov numbers.*
 
 **Slide 3. "Engagement has three kinds; video shows mainly the behavioral one, which is what this study detects"** (§1.1, first paragraph; §3.1–3.2) · 1:00. *Replaces Background 1 and the definitions line of the working-definitions slide.*
 - **On the slide:** two columns, plus a bottom line.
@@ -597,23 +725,23 @@ These are still used, except where a 20 Nov spec above replaces them. For exampl
 
 ## Figures
 
-| File | Slide (20 Nov order) | Made from |
+| File | Slide (26 Nov order) | Made from |
 |---|---|---|
-| `positioning.png` | 7 | Table 2.5 |
-| `conceptual-framework.png` | 16 | Figure 3.1 |
-| `design.png` | 17 | Table 4.1, §4.5 |
-| `label-split.png` | 18 (moved from 4) | Table 5.3 by subtraction, checked against `data/labels/` (19 Nov) |
-| `pipeline.png` | 19 | Figure 4.1, §1.3 |
-| `selection-rules.png` | 20 | §4.4; frames for n = 20, k = 3; grouped into position-based, control, content-based (20 Nov) |
-| `velocity-steps.png` | 21 (new) | Eq. 4.1 on six schematic landmarks, made-up positions; arithmetic printed by `charts.py` |
-| `velocity-peaks.png` | 22 | made-up signal, labeled as such |
-| `bocpd-run-length.png` | 23 (new) | run-length probabilities of the forward pass on the `bocpd-score.png` signal; §4.4 settings |
-| `content-rules-compare.png` | 24 (new) | one made-up signal under both content rules, k = 3 |
-| `frame-combinations.png` | 25 | §4.5 |
-| `combination-example.png` | 26 (new) | made-up numbers, 3 frames × 4 features; checked with a script |
-| `prelim-macro-f1.png` | 30 | Table 5.1 |
-| `prelim-vs-sme.png` | 31 | Table 5.2 |
-| `remaining-work.png` | 33 (new) | Table 5.4, Planned rows |
+| `prelim-macro-f1.png` | 8 (was 30) | Table 5.1 |
+| `prelim-vs-sme.png` | 9 (was 31) | Table 5.2 |
+| `positioning.png` | 10 (was 7) | Table 2.5 |
+| `conceptual-framework.png` | 19 | Figure 3.1 |
+| `design.png` | 20 | Table 4.1, §4.5 |
+| `label-split.png` | 21 | Table 5.3 by subtraction, checked against `data/labels/` (19 Nov) |
+| `pipeline.png` | 22 | Figure 4.1, §1.3 |
+| `selection-rules.png` | 23 | §4.4; frames for n = 20, k = 3; grouped into position-based, control, content-based (20 Nov) |
+| `velocity-steps.png` | 24 | Eq. 4.1 on six schematic landmarks, made-up positions; arithmetic printed by `charts.py` |
+| `velocity-peaks.png` | 25 | made-up signal, labeled as such |
+| `bocpd-run-length.png` | 26 | run-length probabilities of the forward pass on the `bocpd-score.png` signal; §4.4 settings |
+| `content-rules-compare.png` | 27 | one made-up signal under both content rules, k = 3 |
+| `frame-combinations.png` | 28 | §4.5 |
+| `combination-example.png` | 29 | made-up numbers, 3 frames × 4 features; checked with a script |
+| `remaining-work.png` | 32 | Table 5.4, Planned rows |
 | `class-balance.png` | B2 | Table 5.3 |
 | `interpretation.png` | B14 (was main) | Table 4.3 |
 | `calendar.png` | B17 (was main) | Table 5.4 |
@@ -1048,6 +1176,10 @@ These are numbered as specs; the order you present them in is the running order 
   - **Leave out page 45** ("Find the change points: PELT or BOCPD"). The study now uses velocity peaks and k-BOCPD, not PELT. If you keep it, caption it "OCE version, 29 Oct".
   - **Page 41** says a 10-second clip has about 300 frames. That is all frames at 30 fps. The study scans every second frame, so it has up to 150 valid frames.
 
+### B21. Related works by topic *(the 20 Nov main slide 6, hidden on 26 Nov)*
+- The one-row-per-section table of §2.1–2.7, with citations, from the 20 Nov spec "The review narrows from engagement detection to how frames are used" and its text fixes.
+- In the talk these works now come up where each one matters. Show this only if the panel asks for the overview. B18 (Table 2.4) has more detail on how frames reach the model.
+
 ---
 
 ## Before you present
@@ -1057,8 +1189,9 @@ These are numbered as specs; the order you present them in is the running order 
 - [ ] No frame, face, or still from EngageNet on any slide.
 - [ ] Timed once out loud. If you're over time, cut the ✂ slides first.
 - [ ] The interpretation slide's rule (spec 18, now backup B14; D51, replicability analysis; it replaced D25 on 15 Nov) has been mentioned to Dr. Azcarraga.
-- [ ] The research questions on slide 9 match §1.1 word for word, and Doc Jay has seen the 22 Nov wording.
-- [ ] Every claim has its citation (see "Cite on slide").
-- [ ] The 20 Nov text fixes are done ("featues", "Frederiks", the "Excluded" header, "is has", the VLM row).
+- [ ] The research questions on slide 11 match §1.1 word for word, and Doc Jay has seen the 22 Nov wording.
+- [ ] Every claim has its citation (see "Cite on slide"), and no footer still says "Chapter n · §…".
+- [ ] The 20 Nov text fixes are done ("featues", "Frederiks"; on backup B21: the "Excluded" header, "is has", the VLM row).
+- [ ] You can say, for each method slide, whose work the approach comes from (see "Where each related work appears").
 - [ ] You can give the seven "Be ready" answers out loud without notes.
 - [ ] Export the deck to PDF (in Canva: Share → Download → PDF Standard) into `proposal-defense/`, so it can be reviewed against the manuscript.
