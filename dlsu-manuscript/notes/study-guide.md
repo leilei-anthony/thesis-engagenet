@@ -108,6 +108,42 @@ Added 15 Nov (later), after you asked about BOCPD (§11). D43 is your choice; D4
 | D50 | **PELT still not tested.** It finds the same kind of lasting change as BOCPD. | §1.3, §3.5 | The study compares two definitions of content, not every changepoint method |
 | D51 | **"Improves on the mean" is decided by replicability analysis** (Dror et al., 2017). For each representation and classifier, k̂ is the number of the 13 conditions in which it is better (Eq. 4.3), with α = 0.005 per count (0.05 over 10 counts). It improves if k̂ ≥ 7 in every version and the reverse count is 0 in every version. | §4.6.5, Eq. 4.3; Ch. 5 step 6, Alg. 5.2 | Your choice (15 Nov); replaces D25 with a published method that is valid for dependent conditions (§12) |
 | D52 | **Ethics forms answered; preliminary processing disclosed; smoke test only after approval.** No conflict of interest. Duration left blank. | Appendix A, §4.7, `notes/ethics-answers.md`, spec §5 step 3 | Your choices (16 Nov); see §13 |
+| D53 | **Gap narrowed (panel item 1).** Frame selection *has* been used for engagement: Zhou 2022 (key frames), MuOE 2023 (learned selector), Almotairi & Rawat 2026 (top 8 of 16). The gap is now that nobody ran a controlled comparison at equal frame budgets against position-based, random and learned selection. | §1.1, §2.6, Table 2.4, §2.8, Table 2.5 | Read in the full texts; see §14.1 |
+| D54 | **Learned selector added as a reference (item 2).** Attention MIL over first-pass signals, top-k weights, cross-fitted by participant, five versions. The fixed rules stay central because they never see labels and are defined in advance. | §1.3, §4.4, Table 4.1, families 8 | Your choice (1 Dec, Q1 aim) |
+| D55 | **Hypotheses H1–H4 and cue-coincidence check (item 3).** Your three reasons: brief cues get missed; lasting shifts for BOCPD; the rules don't know what a cue is. Prelim results are *not* given as a reason. | §3.4, §3.9, §4.6.8 | Your choice (1 Dec) |
+| D56 | **Landmark accuracy (item 4).** Published error plus its limits; validity checks; valid-frame and face-loss rates; a visual check of 100 random selected frames per split after approval. | §4.3 | Your choice (1 Dec) |
+| D57 | **Two feature arms (items 5, 13).** MediaPipe arm, and a frozen pretrained-network arm with only the head trained; same heads; same selected frames. MediaPipe stays the content rules' signal. | §1.3, §4.3, family 9 | Your choice (1–2 Dec); backbone at the checkpoint |
+| D58 | **DAiSEE full replication; no third dataset (item 6).** A result is "general" only if it holds on both datasets. CMOSE (no raw video), RAER (different construct), EngageWild (video-level labels, 48 test videos), CASED (restricted) are explained as not used. | §2.2, Table 2.1, §4.2, §4.6.7 | Your choice (2 Dec) |
+| D59 | **Binary task kept, use reframed (item 7):** "not fully attentive" summary, after a lesson, over a group; not alerts on one student. | §1.3, §1.4, abstract | Your choice (1 Dec) |
+| D60 | **Explainability (item 8):** permutation importance by feature group; occlusion by face region; frame positions; aggregate only, no images. | §4.6.10 | Your choice (1 Dec) |
+| D61 | **General objective includes objective 3 (item 9).** Two-part "whether" wording. Obj 1 names DAiSEE and learned features; Obj 2 adds learned selection; RQ2 adds features and dataset. | §1.1, §1.2, §4.1 | Your choice (1 Dec); **show Doc Jay** |
+| D62 | **Source policy (item 10):** 2021+ journals or top venues; classics only as method origins; preprints labeled. | Bib; §2.5 | Your choice (1 Dec) |
+| D63 | **Face loss (item 12):** gap-aware runs for velocity and BOCPD; face-loss rate and gaps reported by level; one-feature reference classifier; not used by the rules. | §4.3, §4.4, §4.6.9 | Your choice (1 Dec) |
+| D64 | **Classifier set: MLP, SVM, Random Forest; LSTM dropped** (2 Dec, after you saw what similar papers use). Few-frame studies used an SVM, a CNN or an MLP. Sequence models appear only on dense frames. No study tests one at k ≤ 7, which is stated as a limitation. | §1.3, §2.7, §3.6–3.7, §4.5, Ch. 5 | Your choice; `notes/research/a-classifiers-backbones.md`; Zhou 2022, Almotairi 2026, Abedi 2024 (Bag of States), CLIP4Clip 2022 |
+| D65 | **Backbone: EmotiEffNet-B0 on a tight face crop**: no margin, 224 × 224, frozen, 1,280 values. The weights licence is still to be confirmed (`\pending` in §4.3). | §1.3, §4.3, Fig. 4.1 | Your choice; Savchenko et al. 2022 (IEEE TAC); `notes/research/g-decision-sources.md` |
+| D66 | **Participant-level bootstrap** for all intervals, plus the **clustered McNemar** test as a check (B1). | §3.8, §4.6.2 | Field & Welsh 2007; Durkalski et al. 2003 |
+| D67 | **90% interval for equivalence** (B2). The ±2-point margin is unchanged. Its first reason now uses the MLP's seed SD, up to 1.2 points (B6). Inconclusive outcomes are now said in advance to be likely. | §3.8, §4.6.4 | Lakens 2017, footnote 2 |
+| D68 | **"Reliable" means significant in all five versions *and* in the same direction** (B3; closes M3). | §4.6.3 | Your choice |
+| D69 | **Five versions for everything** (B4). Version i uses seed 41+i for the MLP, the Random Forest and SMOTE, and draw or selector i. The SVM gets five versions through SMOTE. Training runs: **3,840** (Set A had 2,560 with a single RF/SMOTE state). | §4.5, §4.6.3, Alg. 5.2 | Your choice |
+| D70 | **Spaced random selection** (C1): frames at least 7 scanned frames apart, nested across k, and filled without the spacing if needed. Without the spacing, a draw of 7 from 150 frames has a close pair 86% of the time. | Table 4.1, §4.4, Alg. 5.1 | Your choice; methods review issue 1 |
+| D71 | **Exactly-k check** (C2): families 1–4 and 8 repeated on the clips where every rule kept min(k, n) frames. No new training. | §4.6.2, Ch. 5 | Your choice |
+| D72 | **No background removal anywhere**. Mean imputation plus 2 missing-value indicators, so the MediaPipe arm has 1,520 values per frame. Every classifier input is standardized. SMOTE runs on the combined vectors for all three classifiers. | §1.3, §4.3, §4.5 | Your choice; Josse et al. 2024 |
+| D73 | **Setup reference and "two feature pipelines"** (C4). The setup reference is a logistic regression on the face box's centre and size, the shoulder width and the pose visibilities. Both references are class-weighted, report AUC, and are run on the common set and on all clips. | §4.3, §4.6.2, §4.6.9 | Your choice; methods review issue 6 |
+| D74 | **Counts:** 1,188 comparisons, each in five versions. Families 1–8 have 273 per dataset × arm (18/18/9/9/45/3/144/27), and family 9 has 48 per dataset. Replicability α = 0.05/9. | §4.6.2, §4.6.6, Ch. 5 | Recomputed from the design |
+| D75 | **Headline rule and full outcome grid** (B5, 3 Dec). Table 4.4 covers every pair of outcomes of a content rule against random and positional selection (>, ≈, <, inconclusive), and Table 4.5 the other comparisons. A combined outcome needs the same reliable direction in at least 4 of the 6 classifier × arm cells and the opposite in none (or equivalence in at least 4 and no reliable difference). Four of six is the smallest majority and cannot be reached within one arm. All six cells are still reported. | §4.6.5, Tables 4.4–4.5, §4.6.7, Ch. 5 steps | Your choice; methods review issue 3 |
+| D76 | **Cue-check refinements** (D, 3 Dec): (1) nearly closed eyes count only when closed for at least 0.5 s, so blinks don't count; (2) a threshold-free summary, the mean percentile rank of the selected frames against random frames; (3) the thresholds compared with what you see in about 400 frames (200 per dataset, half flagged), marked blind to the cue values. Per-participant thresholds were not adopted. | §4.6.8, §4.7, Ch. 5 steps | Your choice; Abe 2023 (microsleeps > 0.5 s); methods review issue 7 |
+| D77 | **Calendar unchanged** (E, 3 Dec): no gates or pre-stated cuts. | Table 5.4 | Your choice |
+| D79 | **Landmark-check trigger** (3 Dec): if more than 10 of the 100 frames in any split fail, find the cause, apply one fix to every frame of both datasets, and recheck on 100 new frames. If it still fails, proceed and report it as a limitation. 10% is a judgment: a split with a true 5% failure rate crosses it by chance only about 1% of the time. | §4.3, Ch. 5 steps | Your choice; binomial calculation |
+| D80 | **Weights licence resolved without a fallback** (3 Dec). The EmotiEffLib README (read 3 Dec) says: "released under the Apache-2.0 License. There is no limitation for both academic and commercial usage." The study uses it for academic research only. Fallback if this is ever questioned: an ImageNet EfficientNet-B0, which also gives 1,280 values but loses face pretraining. It is not in the manuscript. | §4.3 | EmotiEffLib README |
+| D81 | **Two panel-review gaps closed** (3 Dec): §2.5 reviews learned frame selection (SMART; attention MIL), and §3.4 explains the Engaged/Highly-Engaged boundary from EngageNet's own definitions. | §2.5, §3.4 | Gowda 2021; Ilse 2018; Singh 2023 |
+| D82 | **Lean-down** (3 Dec, your call: "duplicates + low-value detail"). Body 28,713 → 23,738 words (Ch. 1 3,651 → 2,750; Ch. 2 4,596 → 4,248; Ch. 3 5,333 → 4,500; Ch. 4 11,929 → 9,393; Ch. 5 3,204 → 2,847); 133 → 124 pp. Each fact lives in one chapter (Ch. 1 what/why, Ch. 2 others' work, Ch. 3 concepts, Ch. 4 method + reason, Ch. 5 results/steps), with pointers elsewhere. Every decision keeps its reason; no citation lost (83 keys before and after). Also fixed: preliminary SMOTE wording, the LSTM-era padding sentence, the standardization reason, the selector count (25 per dataset). Changed on purpose: PCC and MSE are no longer reported separately (they equal MCC and the error rate), and only second-pass time is reported. | all chapters | Your choice; `main-changes-leandown.pdf` |
+| D83 | **MuOE removed** (4 Dec, your call: the full text can't be accessed). Gandhi et al. 2023 is no longer cited. §1.1, §2.6, Table 2.4 and §2.8 now name two content-based engagement studies (Zhou 2022; Almotairi & Rawat 2026), and §1.3 and §1.4 no longer say a learned selector has been used for engagement. The panel named Gandhi in item 1, so the revision matrix says why it isn't cited. Put it back if the PDF arrives. | §1.1, §1.3, §1.4, §2.6, §2.8 | Your call |
+| D84 | **Filipino abstract** (`abstract_fil.tex`, "Abstrak"): a sentence-by-sentence translation of the English abstract, with technical terms kept in English, held to the same 250-word limit (248 words, no semicolons, your calls on 4 Dec). Keep the two in step when either changes. | Front matter | Template v5 |
+| D85 | **Why blendshapes, not action units.** Not because they are known to work better. One MediaPipe model gives the blendshapes and the landmarks from the same detection of the same face, so every frame a rule can select has both. A second tool (OpenFace) has its own face detector, could fail on some selected frames, and adds a second extraction. The comparison needs the same features for every rule; the learned arm tests whether the findings depend on the features. | §1.3, §3.3 | Your question, 4 Dec |
+| D86 | **Why a frame without a face is never selected.** It has no landmarks for the content rules to score, and every rule must choose from the same frames. It would also tell the classifier only "face missing", which the face-loss rate already records for every scanned frame. So face loss is kept as information (rate by level; reference classifier), not as a frame. | §1.3, §4.3 | Your question, 4 Dec |
+| D87 | **Small CNN check** (5 Dec, your call after asking for a CNN classifier). A small convolutional network like Zhou et al. 2022's is trained from random weights on 48×48 grayscale face crops of the selected frames: three conv layers (32, 64, 128 filters of 3×3, max pooling then average pooling twice), one fully connected layer of 128 units, a two-unit output. Zhou lists the layers but not the filter counts or which convolution each pooling layer follows, so those are our choice. Each selected frame is a training example with its clip's label. Class-weighted loss replaces SMOTE (SMOTE works on feature vectors, not images). Training settings are the MLP's. The clip's prediction is the mean of its frames' probabilities, which matches the mean combination. 16 conditions × 5 versions × 2 datasets = 160 networks. Families 1–6 and 8 are repeated for it: 43 comparisons per dataset, 86 in all, outside the 1,188 and the 4-of-6 rule. Each outcome is reported as agreeing, conflicting or undecided against the main combined outcome. **Why separate, not a fourth classifier:** it reads pixels, so it belongs to neither arm. It has only one way to combine frames. It learns different features in each condition, so a difference could come from the features. **Why not fine-tune EmotiEffNet:** a large network trained 160 times, with more noise between versions. Abstracts unchanged. The trained networks are kept under the same restrictions as the landmarks (ethics). | §1.3, §4.5, §4.6.10, §4.7, Ch. 5 steps | Your call, 5 Dec |
+| D88 | **DAiSEE licence terms** (you sent them on 5 Dec). Research use only. The images may not be given to second parties. Images may be reproduced only of the subjects the terms list, with a copyright notice, and the study shows none. Every paper using DAiSEE must cite Gupta et al. and Kamath et al. (2016, WACV), so Kamath et al. is now in the references (DOI checked on Crossref). The terms apply to any paper that uses the database, so they cover the thesis. The last `\pending` is gone. | §4.7 | Your terms, 5 Dec |
+| D78 | **Backbone sources** (fact-check, 3 Dec). EmotiEffNet-B0's origin is Savchenko 2021 (IEEE SISY), which also used face crops "without any margins", so the no-margin crop now has a source. Savchenko 2022 supports only "a network of the same family, trained the same way, classified engagement". | §1.3, §4.3 | Savchenko 2021 (Crossref + arXiv text); Savchenko et al. 2022 (abstract) |
 
 No items are marked in red in the PDF any more. The §4.1 question "[Is this scope good enough for the proposal?]" was removed on 14 Nov at her request, and her e-mail was added to Appendix B the same day.
 
@@ -1210,4 +1246,74 @@ The three forms in Appendix A are now filled in. The full answers, the e-mail to
 | Under the same user agreement | `docs/EULA_EngageNet_signed.pdf`, signed 19 June 2026 |
 | Before any ethics review | Your answer on 16 Nov ("disclose it"; no earlier clearance) |
 | No further processing, including code tests, until approval | Your decision on 16 Nov; spec §5, step 3 |
+
+## 14. Defense revisions (30 Nov panel; drafted 2–3 Dec)
+
+Decisions D53–D64 are in §0. Research notes, each with quotes, are in `notes/research/`. The reviews are in `notes/reviews/`.
+
+### 14.1 Item 1: what the three papers actually did (read these yourself)
+| Paper | Frames | Compared with | What it shows for us |
+| :-- | :-- | :-- | :-- |
+| Zhou, Pu & Yang 2022 (IEEE SmartWorld) | Key frames where an LDP texture code's cosine similarity to a reference drops below −0.5; about 3 per DAiSEE clip | **One** random frame (10 repeats): CNN 78.48% vs 73.01% | Content-based selection for engagement exists, but the budgets were unequal (3 vs. 1), so rule and count are confounded |
+| Gandhi et al. 2023, MuOE (PReMI) | "Selector-based attention" picks frames (abstract only) | Unknown. **Not cited since 4 Dec** (no access) | Nothing yet |
+| Almotairi & Rawat 2026 (ICNC) | Top 8 of 16 evenly spaced frames, scored by DINOv2 attention on the eyes and mouth × a head-yaw penalty | Nothing (no selection ablation); 70 training and 20 validation videos | It *removes* look-away frames as "false positives". That is the opposite of our view that looking away is the cue |
+
+**Check questions.** (1) Why isn't Zhou's comparison evidence that content beats random? (2) What does Almotairi's yaw penalty assume about engagement, and why does our study treat it differently?
+
+### 14.2 Item 3: why we expect content-based selection to help
+- **Brief cues.** A one-second event is a tenth of a clip. The chance of missing it:
+
+  | Frames | Random frames miss it | Evenly spaced frames miss it |
+  | :-- | :-- | :-- |
+  | 3 | 0.9³ ≈ 0.73 | about 0.7 |
+  | 7 | 0.9⁷ ≈ 0.48 | about 0.3 |
+
+  So H1 predicts that the content advantage is **largest at k = 3**.
+- **Lasting shifts.** k-BOCPD keeps one frame per distinct state of the clip, so a few frames cover each state the clip passes through.
+- **Honest limit (this answers Thomas directly).** The rules can't tell a cue from speaking or reaching for the keyboard. An eye-only glance barely moves the landmarks. The cue check (§4.6.8) measures whether the selected frames contain cues more often than random frames.
+
+**Check questions.** (3) Why does the cue check say little for velocity peaks and head-turn cues? (4) What result would falsify H1?
+
+### 14.3 Item 12: what happens to the landmarks on a glance away (from the code)
+- **Eyes only:** the face is found. Only the 10 iris points move, and the gaze blendshapes change. The velocity barely changes.
+- **Partial head turn:** all 478 points are returned, and the hidden side is filled in by the model (Kartynnik 2019). Accuracy drops beyond about 30° (Hammadi 2022).
+- **Large turn, looking far down, or a hand over the face:** no face is found, and the frame is invalid, so no rule can pick it. Before the revision, velocity was computed across the gap as one big step. Now the content rules work within runs.
+- **Face loss is measured, not used** (rates by level, plus a one-feature reference). Abedi & Khan (ICPR 2024) also observed that an absent face goes with lower engagement.
+
+**Check question.** (5) Why do the selection rules not use face loss, even though it may be a strong cue?
+
+### 14.4 Items 2 and 13: learned selector and learned features, in one breath
+- **Learned selector:** it learns which frames to keep *from the labels*, so it is a reference, not a test of a kind of content. Cross-fitting by participant means no clip's frames are chosen by a selector that saw that clip's label.
+- **Learned features:** a frozen pretrained network, with only the head trained. It is cheap, it uses the same features in every condition, and it is the deep baseline the panel asked for. Training it end to end per condition would mix feature learning with frame selection.
+
+**Check questions.** (6) Without cross-fitting, what would go wrong? (7) Why freeze the backbone?
+
+### 14.5 Design-decision ledger (decision → reason → source)
+**Decisions with a published source:**
+
+| Decision | Reason | Source |
+| :-- | :-- | :-- |
+| MediaPipe landmarks as the content signal | Cheap per frame, no labels needed, covers the face and iris; competitive on EngageNet | Kartynnik 2019 (origin); Abedi & Khan 2024; model card |
+| Learned selector by attention MIL | Simplest learned selector over a set of frames | Ilse 2018 (origin); SMART (AAAI 2021) for learned frame selection |
+| Frozen backbone and a light head | An accepted protocol (linear probing); the same features in every condition | Kumar 2022 (ICLR); Savchenko (IEEE TAC 2022) |
+| Exact McNemar, Holm, paired bootstrap | Paired clip-level comparison; family-wise control | Dietterich 1998; Holm 1979; Efron 1993 (origins) |
+| Replicability count | Valid for dependent conditions | Dror 2017 |
+| Two datasets, "general" only if reliable on both | Generalization (item 6) | — (a design rule fixed in advance) |
+
+**Decisions without a published source:** say this plainly if asked. Each is fixed and untuned.
+
+| Decision | Reason |
+| :-- | :-- |
+| Every second frame; 640 px | Halves the cost; landmarks are computed on a small internal crop anyway (MediaPipe docs) |
+| Centering; 5-point smoothing; 7-frame separation | Kept from the preliminary study; never tuned |
+| BOCPD prior, hazard 1/20, cap 50, 3 PCs, L = 7 | Reasons in §4.4; never tuned |
+| SMOTE | Only to make the classes exactly equal; balancing doesn't help strong classifiers (Elor 2022, a preprint) |
+| Five seeds | A convention; the "reliable in all five" rule is the safeguard |
+| No tuning | So only the input varies; the classifier comparison is between defaults |
+
+### 14.6 Must-read before the final manuscript
+1. Zhou et al. 2022 (6 pp.) and Almotairi & Rawat 2026 (7 pp.), in `dlsu-manuscript/references/`.
+2. Abedi & Khan 2024, §4.3 (Grad-CAM) and the conclusion (absent faces).
+3. The MediaPipe Face Mesh V2 model card: the limitations section.
+4. MuOE (when it arrives): how its selector works, and whether it compared against uniform or random selection. It is not cited since 4 Dec (D83); if it arrives, it goes back into §1.1, §2.6 and Table 2.4.
 

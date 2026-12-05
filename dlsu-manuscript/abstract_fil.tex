@@ -1,0 +1,24 @@
+\begin{comment}
+This file contains the abstract in Filipino (template version 5, "abstract_fil").
+It translates abstract_en.tex sentence by sentence. Keep the two in step when either changes.
+Same limit as the English abstract: at most 250 words (the user's call, 4 Dec 2026).
+Technical terms (frame, clip, classifier, dataset, macro F1, McNemar test, and the rule and
+class names) are kept in English.
+\end{comment}
+
+\begingroup
+\renewcommand{\abstractname}{Abstrak}
+% English hyphenation patterns break Filipino words wrongly, so words are not hyphenated here.
+\providecommand{\nofilhyphens}{\hyphenpenalty=10000\relax}
+\nofilhyphens
+\setlength{\emergencystretch}{2em}
+\begin{abstract}
+Ang pagtukoy mula sa webcam kung mukhang buo ang atensiyon ng mag-aaral ay makapagpapakita sa guro kung aling bahagi ng online na aralin ang nagpanatili nito. Kadalasang iilang frame bawat clip ang ginagamit ng mga classifier ng engagement, ngunit bihirang paghambingin nang kontrolado ang mga panuntunan sa pagpili. Inihambing ng paunang pag-aaral sa EngageNet ang nakapirming Start-Middle-End sa pagpili ng tatlo, lima, o pitong frame sa rurok ng bilis ng facial landmarks. Pinakamataas ang mean macro F1 ng apat na classifier sa tatlong velocity-peak frame, at nanguna ang Support Vector Machine sa 0.70. Gayunman, makabuluhan lamang ang pag-angat para sa Random Forest, hanggang 4.79 puntos ng accuracy, at hindi naihiwalay ang paraan ng pagpili sa bilang ng frame o sa pagkakataon. Aalamin ng pag-aaral kung, sa parehong bilang ng frame, mas napabubuti ng pagpiling batay sa nilalaman ang pag-uuri ng observer-rated na engagement kaysa sa pagpiling batay sa posisyon o random. Pipili ng tatlo, lima, o pitong frame bawat clip ng EngageNet at DAiSEE ang pagpiling positional, random, velocity-peak, at Bayesian changepoint, kasama ang learned selector bilang sanggunian. Ihihiwalay ng tatlong classifier ang Highly-Engaged na clip sa iba, gamit ang feature ng mukha at postura mula sa MediaPipe o sa pretrained na network. Susuriin din kung mas mahusay ang pagrepresenta sa pagkakasunod-sunod at pagbabago ng mga napiling frame kaysa sa pag-average. Paghahambingin ang mga kondisyon bawat clip gamit ang corrected McNemar test sa limang training run at equivalence test. Pangkalahatan lamang ang resulta kung makikita sa parehong dataset.
+
+\begin{flushleft}
+\begin{tabular}{l>{\raggedright\arraybackslash}p{3.8in}}
+\hspace{-0.5em}\textbf{Mga Susing Salita:}\hspace{0.25em} & Pagtukoy ng engagement ng mag-aaral, pagpili ng frame, temporal sampling, affective computing, klasipikasyon ng video, E-learning \\
+\end{tabular}
+\end{flushleft}
+\end{abstract}
+\endgroup

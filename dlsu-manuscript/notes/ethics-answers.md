@@ -117,3 +117,23 @@ The Ethics Review Form says the participant information statement "is being requ
    - the information statement once received, or until then a one-page note quoting Singh et al. (2023), §3.1.
 4. Signatures: the adviser and panel sign the Ethics Review Form at or after the defense. Sign wherever the checklists ask for your signature.
 5. Run nothing on the clips, including the smoke test, until the review approves the study.
+
+## 6. Additions after the defense (2 Dec): DAiSEE and the new analyses (you edit the Word forms)
+The forms currently describe EngageNet only. DAiSEE is now a second dataset (§4.2), so each form needs these changes.
+
+- **Ethics Review Form, PROTOCOL table:**
+  - **Data source:** add "DAiSEE (Gupta et al., 2016), obtained under its license for earlier work (PERSUASIVE 2026, TENCON 2026). The license allows research use only, forbids giving the images to second parties, and requires citing Gupta et al. and Kamath et al. (2016)."
+  - **Data type:** webcam videos of identifiable people, as for EngageNet.
+  - **Processing:** the same two-pass extraction, plus features computed by a fixed pretrained network from each selected frame (learned arm). Only the proponent's computer is used, and no data is sent to an external service.
+  - **Quality check:** the proponent views landmark overlays on 100 random selected frames per split, on the proponent's computer only. Nothing is saved or published.
+  - **Cue check (added 3 Dec):** the proponent also views about 400 frames (200 per dataset, training splits) and marks whether the participant looks away, has the head turned away, or has the eyes closed, without seeing the cue values. Viewed on the proponent's computer only; only the agreement figures are reported. **Update the Word forms to mention this.**
+  - **Reporting:** aggregate only, with no images. The explainability analyses are aggregate too (§4.6.11). The small CNNs of the check in §4.6.10 are trained on face images, so they stay on the proponent's computer under the same restrictions and are never shared.
+- **Checklist A:** list DAiSEE next to EngageNet as the pre-existing data, and name its approval authority. The terms name the copyright holder as Vineeth Balasubramanian.
+- **Appendix A:** add the DAiSEE terms you accepted, as you did for the EngageNet agreement.
+- **The DAiSEE terms (you sent them on 5 Dec), answered:**
+  - Permitted use: research purposes only.
+  - Redistribution: the images may not be given to second parties.
+  - Images in publications: only of the subjects the terms list, with "© Vineeth Balasubramanian". The study shows no images, so this doesn't arise.
+  - Coverage: the terms apply to any paper that uses the database, not to particular studies, so they cover the thesis.
+
+  §4.7 now states these terms, and the `\pending` there is gone.

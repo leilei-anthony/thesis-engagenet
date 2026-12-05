@@ -29,7 +29,7 @@
 \chapter{Preliminary Results and Future Work}
 \label{sec:prelimfuture}
 
-This chapter reports what has been done so far and what remains. Section~\ref{sec:prelimwork} summarizes two earlier studies on DAiSEE and gives the results of the preliminary study on EngageNet. Section~\ref{sec:future} lists the remaining steps of the thesis, gives its two main procedures as algorithms, and explains how the binary task was chosen. Section~\ref{sec:calendar} shows the schedule of the whole thesis, from the first research term to the final defense.
+This chapter reports what has been done so far and what remains: the preliminary work (Section~\ref{sec:prelimwork}), the remaining steps, their main procedures as algorithms, and the choice of the binary task (Section~\ref{sec:future}), and the schedule of the whole thesis (Section~\ref{sec:calendar}).
 
 
 %%
@@ -53,7 +53,7 @@ Three papers have come out of the work done so far, and Appendix~\ref{sec:public
 
 The preliminary study was the first experiment of this thesis on EngageNet. It has been accepted for presentation at the 34th International Conference on Computers in Education (ICCE 2026) \cite{sityar2026icce}. The results below are those of the accepted paper, and Tables~\ref{tab:prelim-f1} and \ref{tab:prelim-mcnemar} are adapted from it. In places, the interpretation given here is narrower than the paper's, following a review of its claims against the data.
 
-The study compared SME sampling with $k$-Changepoint selection at $k = 3$, 5, and 7 across the four classifiers. It used the same features, task, and classifier settings described in Chapter~\ref{sec:methodology}, but only part of the training split (Section~\ref{sec:data}), no SMOTE, and only the mean of the frames for the MLP, SVM, and Random Forest. Its common clip set contained 2,719 training, 867 validation, and 2,005 test clips. The neural networks were trained with five seeds, and their results are reported as means.
+The study compared SME sampling with $k$-Changepoint selection at $k = 3$, 5, and 7 across the four classifiers. It used the same features, task, and classifier settings described in Chapter~\ref{sec:methodology}, but only part of the training split (Section~\ref{sec:data}), no SMOTE, and only the mean of the frames for the MLP, SVM, and Random Forest. Its training data were nearly balanced, with 1,375 negative and 1,344 positive clips. The neural networks were trained with five seeds, and their results are reported as means.
 
 Table~\ref{tab:prelim-f1} reports macro F1 for all sixteen configurations. All four classifiers had their highest mean macro F1 under 3-Changepoint sampling. The best configuration was 3-Changepoint sampling with the SVM, at 0.7010 macro F1 and 0.7017 accuracy.
 
@@ -73,7 +73,7 @@ Table~\ref{tab:prelim-f1} reports macro F1 for all sixteen configurations. All f
    \end{tabular}
 \end{table}
 
-A consistent direction across classifiers does not show that the differences are reliable, so Table~\ref{tab:prelim-mcnemar} tests each changepoint condition against SME clip by clip. Only the Random Forest improved significantly over SME, and it did so at all three frame budgets. Under 3-Changepoint sampling, it gained 4.79 accuracy points, against 1.70 for the SVM, 1.05 for the MLP, and $-0.15$ for the LSTM. The size of the gain did not follow the accuracy of the classifiers. The Random Forest, the least accurate classifier, gained the most, but the SVM, the most accurate, did not gain the least. With only four classifiers, the study could not tell whether the larger gain of the Random Forest comes from its lower accuracy or from some other difference between the classifiers. Finally, the one significant LSTM result, which favored SME over 5-Changepoint sampling, is not reliable. The test used the predictions of a single seed, and across the five seeds the difference reversed direction in three.
+A consistent direction across classifiers does not show that the differences are reliable, so Table~\ref{tab:prelim-mcnemar} tests each changepoint condition against SME clip by clip. Only the Random Forest improved significantly over SME, and it did so at all three frame budgets. The Random Forest, the least accurate classifier, gained the most, but with only four classifiers the study could not tell whether this comes from its lower accuracy or from some other difference between the classifiers. The one significant LSTM result, which favored SME over 5-Changepoint sampling, is not reliable. The test used the predictions of a single seed, and across the five seeds the difference reversed direction in three.
 
 \begin{table}[t]
    \centering
@@ -92,11 +92,11 @@ A consistent direction across classifiers does not show that the differences are
    \end{tabular}
 \end{table}
 
-Among the changepoint conditions, no classifier improved beyond $k = 3$. Macro F1 fell at each step from $k = 3$ to $k = 7$ for the SVM, the MLP, and the Random Forest, but from $k = 5$ to $k = 7$ the MLP and the Random Forest changed by less than 0.003, so only the SVM declined clearly at both steps. Differences between frame budgets were not tested for significance.
+Among the changepoint conditions, no classifier improved beyond $k = 3$, and only the SVM declined clearly at both steps from $k = 3$ to $k = 7$ (Table~\ref{tab:prelim-f1}). Differences between frame budgets were not tested for significance.
 
-Differences between classifiers were larger than differences between sampling conditions. The SVM exceeded the Random Forest by 8.9 to 12.0 accuracy points across conditions, whereas no sampling condition changed a classifier's accuracy by more than 4.8 points. With an averaging readout and default settings, the LSTM, which reads the frames in order, and the MLP, which receives their mean, did not differ significantly in any condition (Section~\ref{sec:rw-temporal}). Across five seeds, LSTM accuracy varied less under 3-Changepoint sampling (standard deviation 0.0022) than under SME (0.0129). This pattern was weaker at $k = 5$ and $k = 7$ and did not hold for the MLP at $k = 7$, and five seeds give only a rough estimate of spread.
+Differences between classifiers were larger than differences between sampling conditions. The SVM exceeded the Random Forest by 8.9 to 12.0 accuracy points across conditions, whereas no sampling condition changed a classifier's accuracy by more than 4.8 points. With an averaging readout and default settings, the LSTM, which reads the frames in order, and the MLP, which receives their mean, did not differ significantly in any condition (Section~\ref{sec:rw-temporal}).
 
-The proposed design addresses the questions the preliminary study left open. Position-based selection was tested only at three frames (Section~\ref{sec:design}). No random baseline showed what an arbitrary choice of frames achieves (Section~\ref{sec:selection}). Differences between frame budgets were not tested (Section~\ref{sec:evaluation}). Significance tests for the neural networks relied on a single seed (Section~\ref{sec:seeds}). The MLP, SVM, and Random Forest received only the mean of the frames, so whether the order and change of the frames add information was not tested (Section~\ref{sec:training}).
+The proposed design addresses the questions the preliminary study left open. Position-based selection was tested only at three frames, no random baseline showed what an arbitrary choice of frames achieves, differences between frame budgets were not tested, significance tests relied on a single seed or random state, and the order and change of the frames were not tested with the MLP, SVM, and Random Forest (Chapter~\ref{sec:methodology}). The LSTM is not carried forward (Section~\ref{sec:training}).
 
 
 %%
@@ -114,25 +114,25 @@ The future work described in this section is the remaining work of this thesis, 
 The remaining work consists of the following steps, in order. Table~\ref{tab:timetableactivities} places them in the schedule.
 
 \begin{enumerate}
-   \item \textbf{New selection rules.} Implement positional selection, random selection with five nested draws at seeds 42 to 46, and $k$-BOCPD selection (Section~\ref{sec:selection}).
-   \item \textbf{Feature extraction.} Run the second pass for all thirteen selection conditions, with one feature set per draw under random selection. SME and $k$-Changepoint selection are extracted again on the full training split.
-   \item \textbf{Common clip set.} Keep the clips that have features under every condition, and report every clip excluded and the reason (Section~\ref{sec:commonset}).
-   \item \textbf{Frame combinations.} Implement the four ways of combining the selected frames for the MLP, SVM, and Random Forest, and the attention readout for the LSTM (Section~\ref{sec:training}).
-   \item \textbf{Training.} Train every configuration on the training split balanced with SMOTE, with five seeds for the neural networks (Section~\ref{sec:training}).
-   \item \textbf{Evaluation.} Compute the metrics, run the 254 planned comparisons in seven families with the Holm--Bonferroni correction, run the equivalence tests, estimate in how many selection conditions each temporal representation does better than the mean, and choose the best configuration on the validation split (Section~\ref{sec:evaluation}).
-   \item \textbf{Final manuscript and defense.} Interpret the results by the rules fixed in advance (Table~\ref{tab:interpretation}), complete the manuscript, and defend the thesis.
+   \item \textbf{New selection rules.} Implement positional, random, $k$-BOCPD, and learned selection, and the treatment of gaps in the content-based rules (Section~\ref{sec:selection}).
+   \item \textbf{Feature extraction.} On both datasets, run the first pass, and then the second pass for all sixteen selection conditions and both feature arms, with one feature set per version under random and learned selection. SME and $k$-Changepoint selection are extracted again on the full EngageNet training split. Run the landmark check (Section~\ref{sec:features}) and compare the cue thresholds with the cues visible in about 400 frames (Section~\ref{sec:cuecheck}).
+   \item \textbf{Common clip set.} For each dataset, keep the clips that have features under every condition, and report every clip excluded and the reason (Section~\ref{sec:commonset}).
+   \item \textbf{Frame combinations.} Implement the four ways of combining the selected frames, with missing values filled in and every input standardized (Section~\ref{sec:training}).
+   \item \textbf{Training.} Train every configuration of the MLP, SVM, and Random Forest on the training split balanced with SMOTE, in five versions, for 3,840 training runs in all (Section~\ref{sec:training}), and the 160 small convolutional networks of the check in Section~\ref{sec:cnncheck}.
+   \item \textbf{Evaluation.} Carry out the evaluation of Section~\ref{sec:evaluation} (Algorithm~\ref{alg:evaluation}), including the 1,188 planned comparisons, each in five versions, the equivalence tests, the descriptive analyses, reference classifiers, and convolutional network check, and the choice of the best configuration of each dataset.
+   \item \textbf{Final manuscript and defense.} Interpret the results by the rules fixed in advance, combining each selection comparison over the three classifiers and two feature arms (Section~\ref{sec:interpretation}), complete the manuscript, and defend the thesis.
 \end{enumerate}
 
 \subsection{Algorithms}
 \label{sec:algorithms}
 
-Algorithms~\ref{alg:selection} and \ref{alg:evaluation} summarize the two procedures at the center of the remaining work. Algorithm~\ref{alg:selection} gives the five frame selection rules of Section~\ref{sec:selection}. Its SME and $k$-Changepoint branches follow the extraction code of the preliminary study, and its positional, random, and $k$-BOCPD branches are still to be implemented. Algorithm~\ref{alg:evaluation} gives the training and evaluation of every configuration described in Sections~\ref{sec:training} and \ref{sec:evaluation}.
+Algorithms~\ref{alg:selection} and \ref{alg:evaluation} summarize the two procedures at the center of the remaining work. Algorithm~\ref{alg:selection} gives the six frame selection rules of Section~\ref{sec:selection}. Algorithm~\ref{alg:evaluation} gives the training and evaluation of every configuration described in Sections~\ref{sec:training} and \ref{sec:evaluation}.
 
 \begin{algorithm}[t]
    \caption{Frame selection}
    \label{alg:selection}
    \begin{algorithmic}[1]
-      \Require valid frames $V = (f_1, \dots, f_n)$ of a clip, in temporal order; a selection rule; a frame budget $k$; a random seed $s$ (random selection only)
+      \Require valid frames $V = (f_1, \dots, f_n)$ of a clip, in temporal order, with their runs; a selection rule; a frame budget $k$; a random seed $s$ (random selection) or a trained selector $s$ (learned selection)
       \Ensure at most $k$ selected frames, in temporal order
       \If{$n \le k$}
          \State \Return $V$
@@ -143,22 +143,29 @@ Algorithms~\ref{alg:selection} and \ref{alg:evaluation} summarize the two proced
          \State \Return $(f_{\lfloor (j - 1/2)\,n/k \rfloor + 1})$ for $j = 1, \dots, k$
       \ElsIf{the rule is random} \Comment{nested: the same order for every $k$}
          \State put the positions $1, \dots, n$ in a random order, using seed $s$
-         \State \Return the frames at the first $k$ positions of this order, in temporal order
+         \State $P_k \gets$ the first $k$ positions in this order that lie at least 7 scanned frames from every position already taken
+         \State if $|P_k| < k$, add the next positions in the same order, ignoring the separation, until $|P_k| = k$
+         \State \Return $(f_t)$ for $t \in P_k$, in temporal order
       \ElsIf{the rule is $k$-Changepoint}
-         \For{$t = 1$ to $n - 1$}
+         \ForAll{adjacent valid frames $f_t, f_{t+1}$} \Comment{no velocity across a gap}
             \State $v_t \gets$ velocity between $f_t$ and $f_{t+1}$ (Equation~\ref{eq:velocity})
          \EndFor
-         \State $\bar{v} \gets$ five-point moving average of $v$
-         \State $P \gets$ positions of the local maxima of $\bar{v}$, at least 7 positions apart
+         \State $\bar{v} \gets$ five-point moving average of $v$, within each run
+         \State $P \gets$ positions of the local maxima of $\bar{v}$, at least 7 scanned frames apart
          \State $P_k \gets$ the $k$ positions in $P$ with the highest $\bar{v}$ (all of $P$ if fewer)
          \State \Return $(f_t)$ for $t \in P_k$, in temporal order
-      \Else \Comment{$k$-BOCPD, with $L = 7$}
+      \ElsIf{the rule is $k$-BOCPD} \Comment{$L = 7$}
          \State $\mathbf{z}_t \gets$ first three principal components of the centered landmark positions of $f_t$, computed over $V$ and divided by the standard deviation of the first
-         \State $s^{\rightarrow} \gets$ BOCPD scores of $(\mathbf{z}_1, \dots, \mathbf{z}_n)$ (Equation~\ref{eq:bocpdscore})
+         \State $s^{\rightarrow} \gets$ BOCPD scores of $(\mathbf{z}_t)$, computed within each run (Equation~\ref{eq:bocpdscore})
          \State $s^{\leftarrow} \gets$ the same scores computed in reverse order
-         \State $s_t \gets (s^{\rightarrow}_t + s^{\leftarrow}_t)/2$ for $t = L + 1, \dots, n - L + 1$
-         \State $P \gets$ positions of the local maxima of $s$, at least 7 positions apart
+         \State $s_t \gets (s^{\rightarrow}_t + s^{\leftarrow}_t)/2$ for each $f_t$ with $L$ valid frames on each side in its run
+         \State $P \gets$ positions of the local maxima of $s$, at least 7 scanned frames apart
          \State $P_k \gets$ the $k$ positions in $P$ with the highest $s$ (all of $P$ if fewer)
+         \State \Return $(f_t)$ for $t \in P_k$, in temporal order
+      \Else \Comment{learned selector $s$; for training clips, one not trained on the clip's group}
+         \State $a_t \gets$ attention weight of $f_t$ from the selector's first-pass signals
+         \State $P \gets$ positions of the local maxima of $a$, at least 7 scanned frames apart
+         \State $P_k \gets$ the $k$ positions in $P$ with the highest $a$ (all of $P$ if fewer)
          \State \Return $(f_t)$ for $t \in P_k$, in temporal order
       \EndIf
    \end{algorithmic}
@@ -168,21 +175,23 @@ Algorithms~\ref{alg:selection} and \ref{alg:evaluation} summarize the two proced
    \caption{Training and evaluation of all configurations}
    \label{alg:evaluation}
    \begin{algorithmic}[1]
-      \Require features of the selected frames for each selection condition, with one feature set per draw under random selection, restricted to the common clip set
+      \Require for each dataset and feature arm, features of the selected frames for each selection condition, with one feature set per version under random and learned selection, restricted to the dataset's common clip set
       \Ensure predictions and metrics of every configuration; the best configuration
-      \ForAll{conditions $c$, classifiers $m$, and frame combinations $g$ of $m$}
-         \State $r \gets 5$ if $m$ is a neural network or $c$ is random, else $r \gets 1$
-         \For{$i = 1$ to $r$} \Comment{one version per seed or draw}
-            \State use draw $i$ if $c$ is random, and seed $41 + i$ if $m$ is neural
-            \State form the inputs under $g$, with standardization and SMOTE
+      \ForAll{datasets, feature arms, conditions $c$, classifiers $m$, and frame combinations $g$}
+         \For{$i = 1$ to $5$} \Comment{one version per seed}
+            \State use seed $41 + i$, and draw or selector $i$ if $c$ is random or learned
+            \State form the inputs under $g$: fill missing values, standardize, and balance with SMOTE
             \State train $m$, then predict the validation and test clips
          \EndFor
       \EndFor
       \State compute macro F1, accuracy, and MCC for every configuration and version
-      \State run each family's McNemar tests on paired versions, with Holm correction
-      \State run the equivalence tests with a margin of $\pm 2$ accuracy points
+      \State run each family's McNemar tests on paired versions, with Holm correction and the clustered check
+      \State run the equivalence tests: 90\% participant-bootstrap intervals within $\pm 2$ accuracy points
       \State count the conditions in which each temporal representation beats the mean (Equation~\ref{eq:replicability})
-      \State report the best configuration (mean validation macro F1) on the test split
+      \State apply the two-dataset rule to every comparison (Section~\ref{sec:generalization})
+      \State repeat families 1--4 and 8 on the clips where every rule kept $\min(k, n)$ frames
+      \State run the cue-coincidence check, the two reference classifiers, the convolutional network check, and the analyses of what the classifiers use
+      \State report the best configuration of each dataset (mean validation macro F1) on its test split
    \end{algorithmic}
 \end{algorithm}
 
@@ -191,7 +200,7 @@ Algorithms~\ref{alg:selection} and \ref{alg:evaluation} summarize the two proced
 
 EngageNet labels each clip at one of four levels, from 0 (Not-Engaged) to 3 (Highly-Engaged). A binary task can be formed with a threshold $t$: clips at level $t$ or above form the positive class, and clips below it form the negative class. Threshold 1 separates Not-Engaged clips from all others, threshold 2 separates the two lower levels from the two higher ones, and threshold 3 separates Highly-Engaged clips from all others. The preliminary study considered these thresholds and kept threshold 3, which gave the most balanced classes \cite{sityar2026icce}. Its early runs at thresholds 1 and 2 were exploratory, were made before the common clip set (Section~\ref{sec:commonset}) was introduced, and are not reported. The remaining work keeps threshold 3.
 
-Table~\ref{tab:thresholds} shows the class sizes that each threshold gives in the official partition. Only threshold 3 gives two classes of nearly equal size, and it does so in every split. When one class is much larger, accuracy rewards predicting it. At threshold 1, a classifier that labeled every test clip as engaged would be correct on 79.7\% of them without using the video at all, whereas at threshold 3 the same strategy would be correct on 50.3\%. Macro F1 counts the two classes equally and so corrects for this in part. Under threshold 3, accuracy, on which the equivalence margin is set (Section~\ref{sec:evaluation}), is also not inflated by the class sizes.
+Table~\ref{tab:thresholds} shows the class sizes that each threshold gives in the official partition. Only threshold 3 gives two classes of nearly equal size, and it does so in every split. When one class is much larger, accuracy rewards predicting it. At threshold 1, a classifier that labeled every test clip as engaged would be correct on 79.7\% of them without using the video at all, whereas at threshold 3 the same strategy would be correct on 50.3\%. Macro F1 counts the two classes equally and so corrects for this in part. Under threshold 3, accuracy, on which the equivalence margin is set (Section~\ref{sec:equivalence}), is also not inflated by the class sizes.
 
 \begin{table}[t]
    \centering
@@ -211,7 +220,9 @@ Table~\ref{tab:thresholds} shows the class sizes that each threshold gives in th
    \end{tabular}
 \end{table}
 
-Threshold 1 would isolate Not-Engaged clips, the level that matters most in practice. It is not used, for the three reasons given in Section~\ref{sec:scopelimitations}, and detecting Not-Engaged clips on their own is left for work beyond this thesis. How often Not-Engaged clips are predicted as Highly-Engaged is still reported for every condition (Section~\ref{sec:metrics}).
+DAiSEE, the second dataset, points the same way. Its lowest level is rarer than EngageNet's, so threshold 1 would leave only 0.2 to 1.6\% of the clips of each split in the smaller class, and threshold 2 only 4.6 to 11.6\%. At threshold 3, the negative class makes up between 53.5 and 68.5\% (Table~\ref{tab:daisee}).
+
+Threshold 1 would isolate Not-Engaged clips, arguably the most important level in practice. It is not used, for the three reasons given in Section~\ref{sec:scopelimitations}, and detecting Not-Engaged clips on their own is left for work beyond this thesis. How often Not-Engaged clips are predicted as Highly-Engaged is still reported for every condition (Section~\ref{sec:metrics}).
 
 
 %%
@@ -245,15 +256,17 @@ Table~\ref{tab:timetableactivities} shows the calendar of activities, from MSLAB
       Preliminary experiments & & & & & & $\bullet$ & $\bullet$ & $\bullet$ & & & & & & \\
       Paper writing and submission & & & $\bullet$ & & & & $\bullet$ & $\bullet$ & & & & & & \\
       Oral comprehensive exam & & & & & & & & & $\bullet$ & & & & & \\
+      Proposal writing and defense & & & & & & & & & & $\bullet$ & & & & \\
       \midrule
       \multicolumn{15}{l}{\textit{Planned}} \\
-      Proposal writing and defense & & & & & & & & & & $\bullet$ & & & & \\
       Revisions and ethics review & & & & & & & & & & $\bullet$ & $\bullet$ & & & \\
       New selection rules & & & & & & & & & & & $\bullet$ & & & \\
       Frame combinations & & & & & & & & & & & $\bullet$ & & & \\
-      Full feature extraction & & & & & & & & & & & $\bullet$ & $\bullet$ & & \\
-      Training and evaluation & & & & & & & & & & & & & $\bullet$ & \\
-      Statistical analysis & & & & & & & & & & & & & $\bullet$ & $\bullet$ \\
+      Learned selector and learned-feature arm & & & & & & & & & & & $\bullet$ & $\bullet$ & & \\
+      Full feature extraction (EngageNet) & & & & & & & & & & & $\bullet$ & $\bullet$ & & \\
+      Feature extraction (DAiSEE) & & & & & & & & & & & & $\bullet$ & & \\
+      Training and evaluation & & & & & & & & & & & & $\bullet$ & $\bullet$ & \\
+      Statistical and descriptive analyses & & & & & & & & & & & & & $\bullet$ & $\bullet$ \\
       Writing the final manuscript & & & & & & & & & & & & & $\bullet$ & $\bullet$ \\
       Final defense & & & & & & & & & & & & & & $\bullet$ \\
       \bottomrule

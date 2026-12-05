@@ -41,3 +41,6 @@ EULA_*.pdf
 
 # Adviser meeting recordings (private; never committed)
 proposal-defense/meeting/
+
+# Publishers' PDFs of cited papers (copyrighted; read locally, never committed)
+dlsu-manuscript/references/
