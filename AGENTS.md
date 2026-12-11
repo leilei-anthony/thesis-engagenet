@@ -9,11 +9,12 @@ Welcome to the `thesis-engagenet` workspace! This file contains development guid
      ```bash
      conda run -n thesis-engagenet python <script.py>
      ```
-   - Run scripts from the repo root (for example `python scripts/experiments/run_ablation_threshold3.py`). See [README.md](README.md) for the layout and pipeline.
+   - Run scripts from the repo root (for example `python scripts/run_pipeline.py --config configs/study.yaml`). See [README.md](README.md) for the layout and pipeline, and [docs/implementation-spec.md](docs/implementation-spec.md) for how the code implements Chapter 4.
 
-2. **Dataset Swapping**:
-   - Keep dataset loading modular. Use the `sampling_method` parameter to select one of `SUPPORTED_SAMPLING_METHODS` in `src/dataset.py`: `targeted` (Start-Middle-End), `3-changepoint`, `5-changepoint`, `7-changepoint`. BOCPD is not implemented, and `bocpd` is rejected.
-   - Do not hardcode paths or sampling-specific logic in the training loop. All data preprocessing should be contained within `src/dataset.py`, and frame extraction within `src/feature_extraction.py`.
+2. **Selection conditions and data**:
+   - The 16 selection conditions are `selection.CONDITIONS` (`sme3`, `pos3/5/7`, `rand3/5/7`, `cp3/5/7`, `bocpd3/5/7`, `learned3/5/7`). Feature sets are loaded with `dataset.load_feature_set`; the dataset adapters (EngageNet, DAiSEE) are in `src/datasets.py`.
+   - Do not hardcode paths. Paths come from the config (`configs/study.yaml`); design settings are constants fixed by Chapter 4.
+   - **Ethics gate:** no clip may be processed before ethics approval. Test with `configs/synthetic.yaml` only.
 
 3. **Label Handling**:
    - Correctly map the labels:
@@ -21,9 +22,9 @@ Welcome to the `thesis-engagenet` workspace! This file contains development guid
      - `Barely-engaged` -> `1` (Barely Engaged)
      - `Engaged` -> `2` (Engaged)
      - `Highly-Engaged` -> `3` (Highly Engaged)
-   - Keep class 0 (`Not-Engaged`) as a priority since it is a critical minority class.
-   - Filter out `SNP(Subject Not Present)` from training and verification splits.
+   - The task is binary: Highly-Engaged (level 3) against levels 0–2. The share of each lower level predicted Highly-Engaged is reported.
+   - Filter out `SNP(Subject Not Present)` from every split.
 
 4. **Experiment Logs**:
-   - Always document your runs, hyperparameters, and resulting evaluation metrics (MSE, Class-wise MSE, PCC, Confusion Matrix) in [docs/experiments.md](docs/experiments.md), following its protocol and entry template.
+   - Always document real runs in [docs/experiments.md](docs/experiments.md), following its protocol and entry template.
    - Do not add to or cite `archive/`. It holds superseded pre-remediation material (see [archive/README.md](archive/README.md)).

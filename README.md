@@ -1,8 +1,10 @@
 # thesis-engagenet
 
-Student engagement detection from video on the EngageNet dataset (Singh et al., 2023). The thesis asks how much **temporal frame selection** matters compared with **model architecture**. It crosses four sampling strategies (Start-Middle-End, and 3/5/7-changepoint on landmark-velocity peaks) with four models (LSTM, MLP, SVM, Random Forest) on the Threshold 3 task (`{0,1,2}` vs `{3}`).
+Student engagement detection from video. The thesis asks how much **which frames** reach a classifier matters: five frame-selection rules (positional, random, velocity peaks, Bayesian online changepoints, and a learned attention selector) at 3, 5 and 7 frames, plus Start-Middle-End, on EngageNet and DAiSEE. The task is Highly-Engaged (level 3) against levels 0–2. Chapter 4 of the manuscript (`dlsu-manuscript/`) is the design, and [docs/implementation-spec.md](docs/implementation-spec.md) says how the code implements it.
 
-The current write-up, results, and significance tests are in [docs/methodology-and-results.md](docs/methodology-and-results.md). The ICCE 2026 paper is in [paper/](paper/).
+The preliminary study (ICCE 2026, [paper/](paper/)) used earlier code, kept at the git tag `prelim-icce2026`.
+
+> **Ethics gate.** No clip may be processed, not even for a smoke test, before ethics approval. Until then the code is tested on made-up clips only (`configs/synthetic.yaml`).
 
 ## Setup
 
@@ -11,55 +13,61 @@ conda env create -f environment.yml
 conda activate thesis-engagenet
 ```
 
-Data is not tracked. Place it as follows:
+Data are not tracked. The default config expects:
 
 ```
 data/
-├── raw_videos/{Train,Validation,Test}/*.mp4    EngageNet clips
-├── labels/                                     {train,validation}_engagement_labels.xlsx, test_engagement_labels.csv
-└── processed/                                  <sampling_method>-<split>.csv  (written by step 1)
+├── raw_videos/{Train,Validation,Test}/*.mp4     EngageNet clips
+├── labels/                                      {train,validation}_engagement_labels.xlsx, test_engagement_labels.csv
+└── DAiSEE/{DataSet,Labels}/                     DAiSEE as distributed
 ```
 
-## Pipeline
+Edit `configs/study.yaml` if your data live elsewhere. The MediaPipe models are downloaded to `assets/` on first use.
 
-Run everything from the repo root.
+## Running the study
+
+One command runs everything, for both datasets:
 
 ```bash
-# 1. Feature extraction (MediaPipe face/pose + AUs) -> data/processed/
-python scripts/extraction/run_extraction.py --mode targeted
-python scripts/extraction/run_extraction.py --num_changepoints 3   # repeat for 5 and 7
-
-# 2. Threshold 3 sweep (all conditions restricted to the common video set)
-python scripts/experiments/run_ablation_threshold3.py --smote both
-python scripts/experiments/run_ablation_threshold3.py --seeds 42 43 44 45 46 --models lstm mlp --tag seeds
-python scripts/experiments/run_ablation_threshold3.py --models lstm --readouts mean last attention \
-    --seeds 42 43 44 45 46 --tag readout
-
-# 3. Analysis
-python scripts/analysis/summarize_threshold3.py --log artifacts/ablation_threshold3_common.txt
-python scripts/analysis/significance_tests.py --preds_dir artifacts/predictions_threshold3_common
-python scripts/analysis/smote_delta.py --log artifacts/ablation_threshold3_common.txt
-python scripts/analysis/analyze_rf_feature_importance.py --sampling_method targeted --restrict_to_common
-
-# 4. Regression tests
-python -m pytest tests/ -v
+python scripts/run_pipeline.py --config configs/study.yaml
 ```
 
-Individual runs can also be launched directly with `src/train.py`, `src/evaluate.py` (LSTM/MLP) and `src/train_traditional.py` (SVM/RF). Use `--help` on each for the options.
+```
+pass1 → selectors → select → pass2 → assemble → train (3,840 runs) → analyze
+```
+
+- **Stop at any time.** Press Ctrl+C once to let the running units finish, or twice to stop at once. Closing the terminal, shutting down the computer or a power cut are also safe.
+- **Continue** by running the same command again. Only the work that was in progress is redone, and the results are the same as if it had never stopped.
+- **Progress.** Bars show the current stage, its done/total, failures and time left, and they continue from the work already done. Progress is also written to `<run_dir>/progress.log`.
+- **Status.** `--status` shows what is done and what failed, without running anything.
+- **Partial runs.** `--until assemble` stops after extraction, `--dry_run` prints the design's size, and `--only <stage>` runs one stage.
+- **Locked to its inputs.** The run refuses to continue if the code (`src/`, `scripts/`, `configs/`, `environment.yml`), the config, a library version or the data changed since it started. Commit before starting. Only `run_dir`, `workers` and `train_workers` may change between sessions, since they don't affect the results; so the run folder can be moved, or the number of processes lowered.
+- **Unattended runs.** A sleeping computer pauses the run. To keep it awake, use `caffeinate -i python scripts/run_pipeline.py ...` on macOS, or set the Windows power plan to never sleep.
+
+Everything the run writes goes to `run_dir` (default `artifacts/runs/main`), which is never committed. Results end up in `<run_dir>/analysis/`.
+
+## Tests
+
+```bash
+python -m pytest -m "not slow"   # unit tests on synthetic signals, about a minute
+python -m pytest -m slow         # whole pipeline on made-up clips, with kills and resumes; a few minutes
+```
 
 ## Layout
 
 ```
-src/            pipeline code: feature_extraction, dataset, model, train, train_traditional, evaluate
-scripts/
-  extraction/   run_extraction.py, benchmark_feature_extraction_time.py
-  experiments/  run_ablation_threshold3.py
-  analysis/     summaries, significance tests, SMOTE deltas, RF feature importance
-tests/          dataset-integrity regression tests
-assets/         MediaPipe face/pose landmarker models
-docs/           methodology-and-results.md, experiments.md (run log), meeting-notes/
-paper/          LaTeX sources (paper.tex, anonymised paper-anonymous.tex), references.bib
-archive/        pre-remediation scripts and docs, kept for the record (see archive/README.md)
-data/           local only, see Setup
-artifacts/      local only: extraction outputs, checkpoints, sweep logs, predictions, figures
+src/                 selection.py (the five rules), selector_mil.py (learned selector),
+                     feature_extraction.py (MediaPipe + EmotiEffNet passes), datasets.py (EngageNet, DAiSEE),
+                     dataset.py (feature sets, training-mean fill), combine.py, model.py, training.py,
+                     stats.py, comparisons.py, analysis.py, stages.py, runner.py, checkpoint.py,
+                     synthetic.py (made-up clips for tests)
+scripts/run_pipeline.py      the one command
+scripts/{extraction,experiments,analysis}/   wrappers that run part of the pipeline
+configs/             study.yaml (the real run), synthetic.yaml (tests)
+tests/               pytest, synthetic data only
+assets/              MediaPipe face and pose landmarker models
+docs/                implementation-spec.md, experiments.md (run log), methodology-and-results.md (preliminary study)
+dlsu-manuscript/     the thesis manuscript (LaTeX)
+paper/               the ICCE 2026 paper (LaTeX)
+data/, artifacts/    local only, never committed
 ```

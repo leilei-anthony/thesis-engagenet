@@ -1,0 +1,36 @@
+# The main study (manuscript Chapter 4). Run with:
+#   python scripts/run_pipeline.py --config configs/study.yaml
+# Every setting of the design (rules, budgets, classifiers, seeds, tests) is fixed in
+# the code, as Chapter 4 fixes it. This file says only where things are and how many
+# processes to use. Changing it after a run has started makes the run refuse to
+# continue; start a new run_dir instead.
+
+run_dir: artifacts/runs/main        # everything the run writes; local only, never committed
+backend: mediapipe                  # "synthetic" only for tests (configs/synthetic.yaml)
+
+workers: 8                          # extraction worker processes
+train_workers: 4                    # selector and classifier training processes
+threads_per_worker: 2               # BLAS / torch threads per process (fixed, for identical results)
+clip_timeout_seconds: 600           # a clip that takes longer is stopped and retried once
+
+models:
+  face_landmarker: assets/face_landmarker.task      # downloaded on first use
+  pose_landmarker: assets/pose_landmarker.task      # the lite model
+  emotiefflib_model: enet_b0_8_best_vgaf            # EmotiEffNet-B0 (1,280 features)
+  emotiefflib_engine: torch
+  emotiefflib_device: cpu
+
+datasets:
+  engagenet:
+    adapter: engagenet
+    videos: data/raw_videos                         # {Train,Validation,Test}/*.mp4
+    labels:
+      train: data/labels/train_engagement_labels.xlsx
+      validation: data/labels/validation_engagement_labels.xlsx
+      test: data/labels/test_engagement_labels.csv
+  daisee:
+    adapter: daisee
+    root: data/DAiSEE                               # contains DataSet/ and Labels/
+
+analysis:
+  allow_incomplete: false           # refuse to analyze unless all 3,840 runs have predictions

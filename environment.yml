@@ -1,18 +1,30 @@
 name: thesis-engagenet
+# The main study's environment. Before the real run starts, pin every package below to
+# the version installed on the computer that runs it (`conda env export`): the run
+# records the versions of numpy, scipy, pandas, scikit-learn, imbalanced-learn, torch,
+# OpenCV, MediaPipe and EmotiEffLib, and refuses to continue if any of them changes.
 channels:
   - pytorch
   - conda-forge
   - defaults
 dependencies:
-  - python=3.10
+  - python=3.11
   - pytorch
   - torchvision
-  - pandas
   - numpy
-  - scikit-learn
   - scipy
+  - pandas
+  - scikit-learn
+  - imbalanced-learn
+  - threadpoolctl
+  - pyyaml
+  - tqdm
+  - openpyxl              # EngageNet's .xlsx label files
   - matplotlib
   - seaborn
-  - imbalanced-learn
   - pytest
   - pip
+  - pip:
+      - mediapipe>=0.10.9           # Face Landmarker and Pose Landmarker (lite), tasks API
+      - opencv-python
+      - emotiefflib[torch]          # EmotiEffNet-B0 (the learned feature arm)

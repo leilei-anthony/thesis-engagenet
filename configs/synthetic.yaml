@@ -1,0 +1,28 @@
+# Made-up clips for testing the whole pipeline before ethics approval. No video is read.
+#   python scripts/run_pipeline.py --config configs/synthetic.yaml --allow_dirty
+run_dir: artifacts/runs/synthetic
+backend: synthetic
+
+workers: 2
+train_workers: 2
+threads_per_worker: 1
+clip_timeout_seconds: 60
+
+synthetic:
+  frames: 300                       # 10 s at 30 fps, 150 scanned frames
+  short_clip_rate: 0.05
+  no_face_rate: 0.03
+
+datasets:
+  engagenet:
+    adapter: synthetic
+    participants: {train: 10, validation: 4, test: 6}
+    clips_per_participant: 6
+    missing_video_rate: 0.02
+  daisee:
+    adapter: synthetic
+    participants: {train: 10, validation: 4, test: 6}
+    clips_per_participant: 6
+
+analysis:
+  allow_incomplete: false

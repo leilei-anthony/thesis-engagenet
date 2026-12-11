@@ -1,14 +1,12 @@
 # Implementation spec: main study
 
-This is the spec for the code that runs the proposed study (manuscript Chapters 4 and 5). You write the code from it, module by module, in the order of Section 4. After each module, I review it against this spec and the manuscript. You commit.
+This is the spec for the code that runs the proposed study (manuscript Chapter 4, as of 8 December 2026). It replaces the 23 November spec, which described the earlier design: 10 conditions, an LSTM, background removal and zero-filling.
 
-Each module lists:
-- the manuscript section it implements;
-- what to reuse from the current code (now tagged `prelim-icce2026`);
-- its interface and exact behavior;
-- the test cases to turn into pytest.
+When this spec and the manuscript disagree, **the manuscript wins**. Section 7 lists the details Chapter 4 leaves open, how the code settles each one, and the manuscript wording I suggest changing.
 
-When this spec and the manuscript disagree, the manuscript wins. Tell me, and I fix the spec.
+The preliminary study's code is kept at the tag `prelim-icce2026`; the old scripts are removed from `main` (D36).
+
+**Status:** written and tested on synthetic data only. No clip has been processed. The ethics gate forbids processing any clip, including a smoke test, before approval.
 
 ---
 
@@ -16,561 +14,419 @@ When this spec and the manuscript disagree, the manuscript wins. Tell me, and I 
 
 | | |
 |---|---|
-| Selection conditions (10) | `sme3`; `pos3`, `pos5`, `pos7`; `rand3`, `rand5`, `rand7`; `cp3`, `cp5`, `cp7` |
-| Feature sets (22) | One per condition. Random has one per draw: `rand5_d42` … `rand5_d46` |
-| Configurations (140) | Per condition: LSTM × {mean, attention} + {MLP, SVM, RF} × {mean, concat, mean_change, mean_selfsim} = 14 |
-| Versions | Version *i* (1–5) uses seed 41 + *i* and draw 41 + *i*. Neural networks: 5 versions. SVM/RF: 5 on random conditions, otherwise 1 |
-| Training runs (476) | Neural: 6 × 10 × 5 = 300. SVM/RF: 8 × (7 + 3 × 5) = 176 |
-| Comparisons (176) | Families 1–6: 12 + 12 + 12 + 36 + 4 + 100 (§4.6.2) |
-| Task | Highly-Engaged (level 3) vs. levels 0–2; SNP clips removed |
+| Datasets | EngageNet and DAiSEE, each with its official split |
+| Task | Highly-Engaged (level 3) against levels 0–2. EngageNet SNP clips are removed |
+| Selection conditions (16) | `sme3`; `pos3/5/7`; `rand3/5/7`; `cp3/5/7` (k-Changepoint); `bocpd3/5/7`; `learned3/5/7` |
+| Feature arms (2) | `mediapipe`: 52 blendshapes, 1,434 landmark values, 32 pose values and 2 fill indicators (1,520). `learned`: EmotiEffNet-B0 on a tight face crop (1,280) |
+| Combinations (4) | `mean`, `concat`, `mean_change`, `mean_selfsim` |
+| Classifiers (3) | `mlp`, `svm`, `rf` |
+| Versions (5) | Version *i* uses seed 41 + *i* (42–46) for MLP weights and batch order, RF trees, SMOTE, random draw *i*, and the selectors of version *i* |
+| Training runs | 16 × 4 × 3 × 5 × 2 arms × 2 datasets = **3,840** |
+| Learned selectors | 5 versions × 5 participant groups = 25 per dataset |
+| Comparisons | Per dataset and arm, families 1–8 hold 18, 18, 9, 9, 45, 3, 144 and 27 (273). Family 9 holds 48 per dataset. In all: **1,188** |
 
-Decisions this spec builds in (study guide §0, D34–D37):
-- **Item 12:** velocity smoothing stays as in the preliminary study (zero-padded edges).
-- **Item 13:** random draws are **nested**. Each draw seed gives one random ordering of the valid frames, and k = 3, 5, 7 take its first k frames.
-
----
-
-## 2. Review findings: what changes from the preliminary code, and why
-
-| # | Current code | Problem | New behavior |
-|---|---|---|---|
-| C1 | `feature_extraction.py:270` seeks with `CAP_PROP_POS_FRAMES` | Seeking in H.264 can land on a different frame than pass 1 validated | Pass 2 decodes sequentially, and checks each frame against a hash from pass 1 |
-| C2 | `:273, 287, 361` write JPEGs and re-read them | Features come from a lossy copy. Face images are stored for every clip (§4.7) | Frames stay in memory. No images are written |
-| C3 | `:295` runs the Pose Landmarker in pass 2 | Used only to draw overlays | Removed. §4.3: only the Face Landmarker reruns |
-| C4 | Selection is inside extraction | Pass 1 is repeated for every condition. No outcome log (§4.2.3) | Pass 1 runs once per clip and is stored. All rules select from it, and every clip's outcome is logged |
-| C5 | `:535` starts one process per clip | All models reload for every clip | Persistent workers with a per-clip timeout |
-| C6 | `dataset.py:173` takes `df.columns[5:-1]` | Column positions depend on the first CSV row | Explicit `FEATURE_NAMES` |
-| C7 | `dataset.py:53` caches the common set in JSON | The cache never invalidates | The common set is computed at assembly and written out |
-| C8 | `train.py` defaults to class weights (class 0 × 2) and 50 epochs; SVM/RF use `class_weight='balanced'` | §4.5 says unweighted, ≤ 20 epochs | No weighting code at all |
-| C9 | Only test predictions are saved, without the 4-level label | Best configuration (§4.6.6) and per-level errors (§4.6.1) can't be computed. No MCC | Validation and test predictions, with `level`. MCC |
-| C10 | `model.py:131` averages inside the MLP | Only the mean combination is possible | The MLP takes a precomputed vector |
-| C11 | `significance_tests.py` | Different families, single seed, no equivalence test | New analysis that follows §4.6 |
-| C12 | One `conda run` subprocess per run, re-reading the CSVs | Far too slow for 476 runs | One process; each feature set is loaded once |
-| C13 | `environment.yml` | Lists Python 3.10 (the env is 3.11), and lacks mediapipe, rembg, onnxruntime, opencv, openpyxl | Pin what is installed (Section 4.10) |
-| C14 | `np.convolve(..., mode='same')` in `get_landmark_velocity` | With fewer than 6 valid frames, the result has length 6 instead of n. Peak positions shift or fall outside the clip, which affects only `cp3` when n is 4 or 5 | Formula that is identical for n ≥ 6 and correct below (Module 1) |
-
-Kept as they are:
-- the validity check (`is_frame_valid`);
-- per-frame centering of landmarks;
-- the peak distance of 7 scanned frames;
-- the n ≤ k rule;
-- SME positions;
-- LSTM masking and attention;
-- SMOTE on flattened sequences plus length;
-- `set_seed`.
+`python scripts/run_pipeline.py --dry_run` prints these counts from the code.
 
 ---
 
-## 3. Conventions
+## 2. One command, safe to stop and continue
 
-- **Clip ID** is the `chunk` value from the label files, such as `subject_105_jwdq6sdejx_vid_0_0.mp4`. **Person ID** is the first two `_`-separated parts (`subject_105`).
-- **Splits** are named `train`, `validation`, `test`. Videos are in `data/raw_videos/{Train,Validation,Test}/`.
-- **Labels** come from `data/labels/train_engagement_labels.xlsx`, `validation_engagement_labels.xlsx`, and `test_engagement_labels.csv`, with columns `chunk` and `label` (the xlsx files also have `Unnamed: 0`). Use `LABEL_MAP`, and drop `SNP(Subject Not Present)`.
-- **Frame index** is the 0-based frame number in the video, as in `frame_id` in the old CSVs. Clips are 30 fps and 300 frames at 1280×720. Pass 1 scans frames 0, 2, …, 298.
-- **Positions:** the valid frames V = (f₁ … fₙ) are stored as `valid_idx`, an array of frame indices. Selection functions return **0-based positions into V**. Convert them with `valid_idx[positions]`.
-- **Feature vector per frame**, 1,518 values, in the order of the old CSVs:
-  1. 32 pose values: `MP_<NAME>_{x,y,z,v}` for LEFT_SHOULDER, RIGHT_SHOULDER, LEFT_ELBOW, RIGHT_ELBOW, LEFT_WRIST, RIGHT_WRIST, LEFT_HIP, RIGHT_HIP (MediaPipe indices 11, 12, 13, 14, 15, 16, 23, 24);
-  2. 52 blendshapes: `AU_<name>`, in the model's order (listed below);
-  3. 1,434 landmark values: `FLM_x_j, FLM_y_j, FLM_z_j` for j = 0 … 477.
-
-  The blendshape order, taken from the old CSV header: `_neutral browDownLeft browDownRight browInnerUp browOuterUpLeft browOuterUpRight cheekPuff cheekSquintLeft cheekSquintRight eyeBlinkLeft eyeBlinkRight eyeLookDownLeft eyeLookDownRight eyeLookInLeft eyeLookInRight eyeLookOutLeft eyeLookOutRight eyeLookUpLeft eyeLookUpRight eyeSquintLeft eyeSquintRight eyeWideLeft eyeWideRight jawForward jawLeft jawOpen jawRight mouthClose mouthDimpleLeft mouthDimpleRight mouthFrownLeft mouthFrownRight mouthFunnel mouthLeft mouthLowerDownLeft mouthLowerDownRight mouthPressLeft mouthPressRight mouthPucker mouthRight mouthRollLower mouthRollUpper mouthShrugLower mouthShrugUpper mouthSmileLeft mouthSmileRight mouthStretchLeft mouthStretchRight mouthUpperUpLeft mouthUpperUpRight noseSneerLeft noseSneerRight`.
-
-  Define `FEATURE_NAMES` (length 1,518) once, in `src/features.py` or at the top of `feature_extraction.py`. At runtime, assert that the model's blendshape names match this list.
-- **Missing values** (no pose in pass 1, no face after background removal) are 0 in the assembled data (§4.3).
-- **Storage** (none of it is tracked by git):
-  ```
-  artifacts/extraction/
-    pass1/<split>/<clip_stem>.npz      first-pass store, one per clip
-    pass2/<split>/<clip_stem>.npz      per-frame cache + this clip's selections, grows incrementally
-    outcomes_<split>.csv               one row per clip per stage attempt
-  data/processed/v2/<split>/
-    frames.npy                         float32 [F, 1518], every frame used by any feature set
-    frame_index.csv                    clip_id, frame_idx, row, face_found, pass2_seconds
-    selections.json                    {feature_set_id: {clip_id: [frame_idx, ...]}}
-    labels.csv                         clip_id, person_id, level (0-3), SNP removed
-    common_clips.txt                   one clip_id per line, sorted
-    exclusions.csv                     clip_id, reason
-  artifacts/study/
-    predictions/<config_id>/v<i>.csv   clip_id, split, level, y_true, y_pred, score
-    runs.jsonl                         one line per training run
-    analysis/                          outputs of analyze_study.py
-  ```
-
----
-
-## 4. Modules, in build order
-
-### Module 1: `src/selection.py`
-
-**Implements:** §4.4 and Algorithm 5.1.
-
-**Imports:** numpy and scipy only, so it can be tested without MediaPipe.
-
-```python
-SCAN_STEP = 2                 # pass 1 reads every second frame
-PEAK_DISTANCE = 7             # = max(1, 15 // SCAN_STEP), in scanned frames
-DRAW_SEEDS = (42, 43, 44, 45, 46)
-
-def landmark_velocity(landmarks: np.ndarray) -> np.ndarray
-def smooth_velocity(v: np.ndarray) -> np.ndarray
-def select_sme(n: int) -> list[int]
-def select_positional(n: int, k: int) -> list[int]
-def select_random(n: int, k: int, seed: int, clip_id: str) -> list[int]
-def select_changepoint(smoothed: np.ndarray, k: int) -> list[int]
-
-@dataclass(frozen=True)
-class Condition:
-    id: str        # "sme3", "pos5", "rand7", "cp3", ...
-    rule: str      # "sme" | "positional" | "random" | "changepoint"
-    k: int
-
-CONDITIONS: tuple[Condition, ...]          # the 10 conditions, in the order of Table 4.1
-def feature_sets() -> list[tuple[str, Condition, int | None]]
-    # 22 entries: (feature_set_id, condition, draw_seed or None)
-def select_for(fs_id: str, valid_idx: np.ndarray, smoothed: np.ndarray, clip_id: str) -> list[int]
-    # returns sorted FRAME INDICES (valid_idx[positions])
+```
+python scripts/run_pipeline.py --config configs/study.yaml
 ```
 
-**Behavior:**
-- Every `select_*` returns sorted, distinct positions in `0 … n-1`. With n = 0 it returns `[]`, and with **n ≤ k it returns `list(range(n))`**. The n ≤ k check happens before anything else.
-- `landmark_velocity`:
-  - input: the 2-D landmarks of the valid frames, shape `[n, 478, 2]`;
-  - center each frame, then compute Eq. 4.1;
-  - returns `n − 1` values, **unsmoothed**;
-  - port lines 146–150 of the old `get_landmark_velocity` (`feature_extraction.py:145–152`).
-- `smooth_velocity(v)`:
-  ```python
-  s = np.convolve(v, np.ones(5) / 5, mode="full")[2 : 2 + len(v)]   # = mode="same" when len(v) >= 5 (C14)
-  return np.pad(s, (0, 1), mode="edge")                              # length n; s[t] belongs to frame t
-  ```
-  When `len(v) == 0`, return `np.zeros(1)`. This keeps the preliminary study's behavior (item 12): the edges are zero-padded, and the velocity between f_t and f_{t+1} belongs to f_t.
-- `select_sme(n)`: `[0, n // 2, n - 1]`; with n ≤ 3, all frames.
-- `select_positional(n, k)`: `[((2*j - 1) * n) // (2 * k) for j in 1..k]`. Use integers only, never floats.
-- `select_random(n, k, seed, clip_id)` (**nested**):
-  ```python
-  rng = np.random.default_rng([seed, zlib.crc32(clip_id.encode("utf-8"))])
-  order = rng.permutation(n)
-  return sorted(order[:k].tolist())
-  ```
-  The ordering depends only on (seed, clip, n), never on k, so the k = 3 frames are among the k = 5 frames, which are among the k = 7 frames. Never use Python's `hash()`, which changes between processes.
-- `select_changepoint(smoothed, k)`, ported from `feature_extraction.py:247–251`:
-  ```python
-  peaks, _ = find_peaks(smoothed, distance=PEAK_DISTANCE)
-  top = peaks[np.argsort(smoothed[peaks])[-k:]]   # default argsort kind, to reproduce the old choices
-  return sorted(top.tolist())
-  ```
-  It can return fewer than k frames, or none. An empty result for n > k means the clip has no peak, and it leaves the common set.
+This runs every stage, for both datasets, in order:
 
-**Test cases** (`tests/test_selection.py`):
-
-| Input | Expected |
-|---|---|
-| `select_sme(20)` | `[0, 10, 19]` |
-| `select_positional(20, 3)` | `[3, 10, 16]` (study guide §9.3, 0-based) |
-| `select_positional(20, 5)` | `[2, 6, 10, 14, 18]` |
-| `select_positional(20, 7)` | `[1, 4, 7, 10, 12, 15, 18]` |
-| `select_positional(150, 3/5/7)` | `[25, 75, 125]`, `[15, 45, 75, 105, 135]`, `[10, 32, 53, 75, 96, 117, 139]` |
-| any rule, n = 2, k = 3 | `[0, 1]` |
-| any rule, n = 0 | `[]` |
-| `select_random(150, k, 42, "a.mp4")` twice | identical |
-| random, same seed and clip | k=3 result ⊂ k=5 ⊂ k=7 |
-| random, seeds 42 vs 43 | different (for n = 150) |
-| random | sorted, distinct, within range |
-| changepoint, `s` of zeros with spikes s[5]=1, s[8]=3, s[20]=2, s[30]=0.5 (n = 40), k = 2 | `[8, 20]` (5 is within 7 of the higher 8) |
-| same signal, k = 5 | `[8, 20, 30]` (fewer peaks than k) |
-| flat signal, n = 40, k = 3 | `[]` |
-| `smooth_velocity` vs the old function, random landmarks, n = 6, 8, 150 | identical |
-| `smooth_velocity`, n = 4 and 5 | length n (the old function gives 6) |
-| `len(CONDITIONS)`, `len(feature_sets())` | 10, 22 |
-
-For the parity test, copy the old `get_landmark_velocity` into the test file as a reference.
-
-### Module 2: `src/feature_extraction.py` (rewrite)
-
-**Implements:** §4.3.
-
-```python
-class Models:
-    """Loads MediaPipe and rembg once per worker process."""
-    def __init__(self, stage: str)        # "pass1": pose + face; "pass2": rembg + face
-
-def first_pass(video_path: str, models: Models, keep_landmarks: bool = False) -> dict
-def second_pass(video_path: str, frame_indices: list[int], expected_hash: dict[int, int],
-                models: Models) -> dict
+```
+pass1 → selectors → select → pass2 → assemble → train → analyze
 ```
 
-**`first_pass`.** Port the loop at `feature_extraction.py:179–234` unchanged:
-- `read()` on even frames and `grab()` on odd ones;
-- resize so that the longer side is ≤ 640;
-- pose, then face, on the same `mp.Image`;
-- `is_frame_valid` (`:127–143`) as is.
+The run can be stopped at any time:
+- Ctrl+C once lets the running units finish, then stops.
+- Ctrl+C twice stops at once.
+- Closing the terminal, shutting down or a power cut are also safe.
 
-Model options stay as in `init_models` (`:72–107`).
+Running the **same command** again continues: only units that were running are redone, and the results are identical to an uninterrupted run. The end-to-end test checks this by killing the pipeline hard at random moments.
 
-It returns (and the runner saves as `.npz`):
-
-| Key | Type | Content |
+| Piece | File | What it does |
 |---|---|---|
-| `n_frames` | int | frames read |
-| `scanned_idx` | int16 [S] | 0, 2, … |
-| `valid` | bool [S] | validity of each scanned frame |
-| `pose` | float32 [S, 32] | x, y, z, v per keypoint. No pose gives NaN for x, y, z and 0 for v, as now |
-| `velocity` | float64 [n_valid − 1] | `landmark_velocity` of the valid frames' 2-D landmarks (unsmoothed) |
-| `frame_hash` | uint64 [S] | hash of the **full-resolution** BGR frame, computed before resizing: `int.from_bytes(hashlib.blake2b(frame.tobytes(), digest_size=8).digest(), "little")` |
-| `seconds` | float | wall time of the pass |
-| `landmarks` | float32 [n_valid, 478, 2] | only if `keep_landmarks`. Off by default (~0.6 MB per clip) |
+| Ledger | `src/checkpoint.py` (`Ledger`) | SQLite (WAL, `synchronous=FULL`) at `<run_dir>/state.sqlite`. One row per unit: pending, running, done or failed. Only the main process writes to it |
+| Atomic writes | `src/checkpoint.py` (`atomic_*`, `AtomicNpy`) | Each output is written to a temporary file, flushed with fsync, and renamed into place. A unit is marked done only after its files are in place |
+| Restart | `scripts/run_pipeline.py` | On start, it deletes leftover temporary files and sets "running" units back to pending, giving back the attempt they had started, since the stop wasn't their fault. It also sets "done" units whose output files are missing back to pending |
+| Workers | `src/runner.py` | Persistent `spawn` processes, one pipe each, a per-clip timeout, and dead or stuck workers replaced. BLAS and torch threads are fixed per worker (`threads_per_worker`) |
+| Stop | `src/runner.py` (`StopFlag`) | The first SIGINT or SIGTERM stops new units from starting; the second stops at once |
+| Determinism | everywhere | Every seed comes from the unit's identity (`version_seed(v)`, `(seed, crc32(clip_id))`, `(seed, fold)`), never from the order of work or the time. Torch runs on CPU with `use_deterministic_algorithms(True)` and a fixed thread count |
+| Lock | `src/checkpoint.py` (`check_or_record_manifest`) | The first start records:<ul><li>the commit and the trees of `src/`, `scripts/`, `configs/` and `environment.yml`;</li><li>the config hash, leaving out `run_dir`, `workers` and `train_workers`, which change where the run lives and how many processes it uses but never its results (`threads_per_worker` stays in, since the BLAS thread count can change the last digits of a sum);</li><li>library versions, read from the installed package metadata without importing anything: numpy, scipy, pandas, scikit-learn, imbalanced-learn, torch, torchvision, threadpoolctl, each installed OpenCV package, mediapipe and emotiefflib;</li><li>a data fingerprint: label-file hashes, each clip's id, level, participant and video size, and the MediaPipe model hashes.</li></ul>A resume that finds any difference refuses and lists it. Uncommitted edits in those paths are refused (`--allow_dirty` is for synthetic tests only). Manuscript edits don't block a resume |
+| Progress | `src/runner.py` (`Progress`) | An overall bar (`Stage 4/7 pass2`), a bar for the current stage (done/total, rate, time left, failures), and temporary inner bars for selector and MLP epochs. After a resume, each bar starts from the units already done. Progress is also appended to `<run_dir>/progress.log` |
+| Status | `--status` | Done/total, failures with their last message, and the estimated time left, per stage, without running anything |
+| Failures | `src/runner.py` | A failed unit (error, timeout, hash mismatch) is retried once at the end of its stage, then left as failed and reported. Its clip leaves the common set with that reason. A stage is marked complete once every unit is done or has failed twice. A complete stage is never revisited, so later stages always build on fixed inputs |
+| Partial runs | `--until <stage>`, `--only <stage>` | Stop after a stage, or run one stage whose inputs are complete. `scripts/extraction/run_extraction.py`, `scripts/experiments/run_study.py` and `scripts/analysis/analyze_study.py` are thin wrappers for these |
+| Exit codes | `scripts/run_pipeline.py` | 0: done, or stopped after `--until`. 1: a stage can't go on (for example, too many selectors failed); the message says why, and the finished work is kept. 2: the run can't continue (changed inputs, or a missing earlier stage). 3: stopped by the user |
 
-**`second_pass`.**
-- Open the video and step through it with `grab()`. At each index in `frame_indices`, `retrieve()` the frame. **Do not seek.**
-- If the frame's hash differs from `expected_hash[idx]`, stop and report `hash_mismatch`.
-- For each frame:
-  1. Start a timer.
-  2. Apply `apply_rembg`, ported from `:109–125` without alpha matting. Create the session with `new_session("u2net_human_seg", providers=["CPUExecutionProvider"])`; this ONNX Runtime install has no CUDA.
-  3. Run the Face Landmarker on the RGB result.
-  4. Collect 52 blendshapes and 478 × (x, y, z), 1,486 values. If no face is found, use zeros and set `face_found = False`.
-  5. Stop the timer.
-- Returns `frame_idx` int16 [m], `features` float32 [m, 1486], `face_found` bool [m], and `seconds` float64 [m], the per-frame time of rembg plus Face Landmarker only.
-- Don't run the Pose Landmarker, and don't draw or write images.
+**Run folder** (`run_dir` in the config; local only, never committed):
+
+```
+state.sqlite, progress.log, design.json, clips/<dataset>_<split>.csv
+pass1/<dataset>/<split>/<clip>.npz
+selectors/<dataset>/{norm.npz, mil_<split>.npy, mil_<split>_clips.npz}
+selectors/<dataset>/v<i>/{fold<j>.pt, fold<j>_scores.npz, scores.npz}
+selections/<dataset>/<split>/<clip>.json
+pass2/<dataset>/<split>/<clip>.npz
+features/<dataset>/<split>/{mediapipe.npy, learned.npy, frame_index.csv, selections.json,
+                            clips.csv, common_clips.txt, exclusions.csv, outcomes.csv}
+study/predictions/<dataset>/<arm>/<condition>/<classifier>__<combination>/v<i>.csv
+study/runs.jsonl
+analysis/<dataset>/*.csv, analysis/generalization/*.csv
+```
+
+---
+
+## 3. Modules
+
+Files are flat modules in `src/`, imported with `src` on the path (`pytest.ini` sets it).
+
+### 3.1 `src/selection.py`: the five rules (§4.4)
+
+Inputs are the valid frames of one clip:
+- `scan_pos`: their positions among the scanned frames, sorted;
+- their 2-D landmarks, `[n, 478, 2]`.
+
+Rules return positions into V, sorted and distinct.
+
+- **Runs.** Consecutive `scan_pos` form a run. A gap of invalid frames ends a run and counts toward every separation, because separations are in scanned frames.
+- **n ≤ k:** every rule keeps all n frames. The check comes first.
+- **SME:** `[0, n // 2, n − 1]`.
+- **Positional:** `[((2j − 1) n) // (2k) for j = 1..k]`, integers only.
+- **Random (nested):**
+  - The draw orders the valid frames with `default_rng([41 + i, crc32(clip_id)])`.
+  - Frames are kept in that order, skipping any frame fewer than 7 scanned frames from one already kept.
+  - The skipped frames follow, in the same order.
+  - The first k of this order are the draw at budget k, so the k = 3 picks lie inside the k = 5 picks, which lie inside the k = 7 picks.
+- **k-Changepoint:**
+  - Eq. 4.1 velocity within each run, smoothed within the run by `convolve(v, ones(5)/5, "full")[2:2+len(v)]` plus an edge pad (review fix C14). The velocity between f_t and f_t+1 belongs to f_t.
+  - Candidates are each run's `find_peaks` maxima, so a run's first and last frames are never peaks.
+  - They are then thinned to at least 7 scanned frames apart, using a port of scipy's `_select_by_peak_distance` on scanned positions.
+  - The k highest are kept (`argsort(...)[-k:]`, as in the preliminary study).
+  - On a single-run clip this equals the preliminary study's `find_peaks(distance=7)` exactly (tested).
+- **k-BOCPD:**
+  - **Signal:** a per-clip PCA of the centered landmarks (956 values), first 3 components (SVD), all divided by SD(PC1) (`ddof = 0`). A clip whose landmarks don't vary gets no scores.
+  - **Model:** independent Gaussian components with a normal–inverse-gamma prior (0, 1, 2, 1). The predictive is a Student-t with 2α degrees of freedom and squared scale β(κ+1)/(ακ).
+  - **Hazard and cap:** hazard 1/20. Run lengths beyond 50 are dropped and the rest renormalized.
+  - **Score:** s→_t = P(r_{t+6} = 7), from the forward pass. The backward score is the reversed-order score of the same boundary (shifted by one). The two are averaged.
+  - **Scoring range:** only frames with 0-based t ∈ [7, r − 7] within a run are scored; the rest get 0. So a run needs at least 14 frames.
+  - **Selection:** as for velocity peaks.
+  - **Check:** on 1-D signals this matches the defended illustration code to 1e-12 (`proposal-defense/figures/src/charts.py`).
+- **Learned:** `select_from_scores(weights, scan_pos, k)` takes per-frame attention weights and selects from them as for the content-based rules.
+- **`select_clip`** returns every condition's selection for one clip. The random and learned conditions are `{version: positions}`.
+
+**Tests** (`tests/test_selection.py`):
+- the spec anchors: `sme(20) = [0, 10, 19]`, `pos(20, 3/5/7)` and `pos(150, 3/5/7)`;
+- n ≤ k and n = 0;
+- random: reproducible, nested, separated, different across seeds and clips, with the fallback;
+- smoothing parity with the old function (n = 6, 8, 40, 150) and the right length for n ≤ 5;
+- single-run parity with the preliminary `find_peaks`;
+- the peak example (`[8, 20]` and `[8, 20, 30]`);
+- no velocity across gaps, and separations counted across gaps.
+
+The BOCPD tests:
+- 13 frames give no candidate, 14 give one, at 1-based frame L + 1;
+- a lasting shift at frame 50 is found (score > 0.6; noise < 0.3);
+- a lasting shift outscores a 3-frame excursion;
+- the start bias is removed (max/min share per fifth < 1.45 on 300 noise clips; forward-only BOCPD puts more than 1.25 times its share in the first fifth);
+- at least 12 candidates per 150-frame clip, with nesting;
+- two posture shifts are found through the PCA;
+- the sign of the components doesn't matter;
+- a static face gives no candidates;
+- parity with the illustration code.
+
+### 3.2 `src/selector_mil.py`: the learned selector (§4.4, "Learned")
+
+- **Input per valid frame:** 956 centered landmark values plus 32 pose values = 988 (`frame_inputs`). Standardization uses training-split statistics over all valid training frames (`RunningMoments`, NaN ignored). A missing pose becomes 0 after standardization, i.e. the training mean.
+- **Inputs on disk:** written once per dataset and split as float16 matrices (`mil_<split>.npy`, with clip offsets), so training doesn't re-read thousands of files.
+- **Network** (`GatedAttentionMIL`):
+  - embedding `Linear(988, 64)` + ReLU;
+  - gated attention `w · (tanh(V h) ⊙ sigmoid(U h))` with V, U: 64 → 64;
+  - a softmax over the clip's real frames (padding masked);
+  - `Linear(64, 2)` on the weighted average.
+- **Training** (`train_selector`):
+  - AdamW, lr 1e-3, weight decay 1e-4, batch of 64 clips, unweighted cross-entropy;
+  - at most 20 epochs; `ReduceLROnPlateau(0.5, patience 3)`; stop after 10 epochs without a lower hold-out loss; best weights kept;
+  - early stopping uses a hold-out of 20% of the selector's own training participants, drawn with `rng([seed, fold])`. It never uses the validation split;
+  - `torch.manual_seed(41 + i)`.
+- **Cross-fitting:**
+  - The training participants are shuffled with seed 41 + i. Each then goes to the group with the fewest clips so far (`participant_folds`).
+  - Selector j is trained on the other four groups.
+  - Selector j scores its own group's training clips, and all validation and test clips.
+  - `scores.npz` for version i holds:
+    - for each training clip, the weights from the selector that didn't see it;
+    - for each validation and test clip, the mean of the five selectors' weights.
 
 **Tests:**
-- An import test, `FEATURE_NAMES` has 1,518 entries and no duplicates, and the blendshape assertion.
-- Real-video behavior is checked in the smoke test (Section 5), not in unit tests.
+- the folds are balanced and depend on the seed;
+- attention weights sum to 1 and ignore padding;
+- on synthetic bags with one label-carrying frame, the trained attention peaks on that frame in more than 50% of held-out bags (chance is 5%).
 
-### Module 3: `scripts/extraction/run_extraction.py` (rewrite)
+### 3.3 `src/feature_extraction.py`, `src/datasets.py`, `src/synthetic.py` (§4.2–4.3)
 
-**Implements:** §4.2.3 (outcome log), §4.3 (pass-1 store, timing), Algorithm 5.1.
+**First pass** (`MediaPipeBackend.first_pass`):
+- `read()` on even frames and `grab()` on odd ones.
+- The frame hash is `blake2b` (8 bytes) of the full-resolution BGR frame, taken before resizing.
+- The longer side is resized to ≤ 640 (`cv2.resize`, default interpolation), as in the preliminary study.
+- Pose (lite), then face (`num_faces = 1`, blendshapes and transformation matrix on, default thresholds), on the same image.
+- Validity follows `is_frame_valid`, unchanged from the preliminary study: the shoulders are both visible or both not (0.5), and when both are visible, nose landmark 5 lies between them.
 
-```
-python scripts/extraction/run_extraction.py --stage pass1|pass2|assemble
-    --splits Validation Test Train    --workers 8    --threads_per_worker 2
-    --timeout 300    --limit N    --clips_file F    --out_root artifacts/extraction
-    --data_out data/processed/v2    --keep_landmarks    --max_tasks_per_worker 200
-```
+Stored per clip (`.npz`):
+- `n_frames`, `fps`, `frame_size`;
+- per scanned frame: `scanned_idx`, `face`, `pose [S, 32]` (all NaN when no pose), `valid` and `frame_hash`;
+- for valid frames: `landmarks [n_valid, 478, 2]` (float32) and `transform [n_valid, 4, 4]`;
+- `seconds`.
 
-**Task list.** Take the clips from the split's label file and skip SNP clips. A clip in the label file without a video is recorded as `missing_video`; this matters while the training download is pending. `--limit` takes the first N clips in sorted order, and `--clips_file` restricts the run to a list. A clip whose output already exists is skipped, so every stage can be resumed.
+**Second pass** (`MediaPipeBackend.second_pass`):
+- Decodes sequentially with `grab()` and calls `retrieve()` at each selected frame, with no seeking (review fix C1).
+- Each frame's hash is checked against the first pass; a mismatch fails the clip (`hash_mismatch`).
+- **MediaPipe arm:** the Face Landmarker at full resolution gives 52 blendshapes and 478 × (x, y, z), 1,486 values. They are NaN when no face is found. The blendshape order is checked against `BLENDSHAPE_NAMES`.
+- **Learned arm:**
+  - The crop is the pixel box of the frame's first-pass landmarks scaled to full resolution: floor of the minimum, ceil of the maximum, clipped to the image, no margin.
+  - `EmotiEffLibRecognizer(engine="torch", model_name="enet_b0_8_best_vgaf").extract_features([crop])` returns 1,280 values (asserted). The library resizes the crop to 224 × 224 and normalizes with the ImageNet mean and SD.
+- Time per frame is recorded for each arm.
+- No background removal, no JPEG round trip and no images written (review fixes C2 and C3).
 
-**Workers (Windows uses spawn).**
-- Start `--workers` processes with the `spawn` context. **Each worker has its own `Pipe`.**
-- The worker:
-  - sets `OMP_NUM_THREADS` to `--threads_per_worker` before importing rembg (rembg reads it);
-  - creates `Models(stage)` once;
-  - loops: receive a clip, process it, write the `.npz` atomically (save to `*.tmp`, then `os.replace`), and send back a small status dict;
-  - exits after `--max_tasks_per_worker` clips.
-- The main process:
-  - sends one clip at a time to each idle worker;
-  - waits with `multiprocessing.connection.wait(conns, timeout=1)`;
-  - kills a worker whose clip has run longer than `--timeout` (status `timeout`), and respawns any worker that died or retired.
-- Per-worker pipes matter here. Killing a process that is using a shared queue can corrupt it (Python docs, `Process.terminate`); a killed worker's own pipe is simply discarded.
-- Heavy imports (mediapipe, rembg) go inside the worker function, not at module level.
-- Only the main process writes `outcomes_<split>.csv`, with columns clip_id, stage, status, n_scanned, n_valid, n_new_frames, seconds, message, timestamp. Status is one of `ok`, `no_valid_frame`, `no_peak`, `timeout`, `error`, `hash_mismatch`, `missing_video`.
+**Adapters** (`src/datasets.py`), each returning sorted `Clip(dataset, split, clip_id, participant, level, video)` records:
+- **EngageNet:**
+  - labels from the xlsx/csv files;
+  - SNP clips removed, and unknown labels raise an error;
+  - videos found by name anywhere under `videos`;
+  - participant = the first two `_` parts.
+- **DAiSEE:**
+  - the clips in `DataSet/<Split>.txt` that also have a label in `Labels/<Split>Labels.csv`, matched by stem, because files are .avi or .mp4 and `TestLabels.csv` repeats the validation clips;
+  - level = Engagement;
+  - participant = the participant folder (`DataSet/<Split>/<participant>/<clip>/<file>`).
+- A clip whose video is missing is kept, with outcome `missing_video`.
+- The adapter checks that no participant appears in two splits.
 
-**`--stage pass2`, per clip:**
-1. Load the pass-1 store. If there are no valid frames, the status is `no_valid_frame`.
-2. `smoothed = smooth_velocity(velocity)`.
-3. For each of the 22 feature sets, compute `select_for(...)`.
-4. Take the union of all selected frames, minus the frames already in the clip's pass-2 cache, and run `second_pass` on the missing ones.
-5. Write the merged cache together with the selections.
-6. If any changepoint set is empty, the status is `no_peak`, but still write the cache.
-7. If anything fails mid-clip, write nothing for the clip (status `error`).
+**Synthetic backend** (`src/synthetic.py`, `backend: synthetic`) generates first- and second-pass outputs of the same format from each clip id, with:
+- look-away gaps, short clips, clips with no face, and posture shifts;
+- a few label-carrying cue frames.
 
-**`--stage assemble`, per split:**
-- Build each frame's 1,518-vector: pass-1 pose for that frame (NaN → 0), then the pass-2 features. Write `frames.npy`, `frame_index.csv`, `selections.json`, and `labels.csv`.
-- **Common set** (§4.2.3): clips that have a label, both stages `ok`, and a non-empty selection in **all 22** feature sets. Write `common_clips.txt`, and write `exclusions.csv` with the first failing reason per clip.
-- Print the counts per exclusion reason, plus frames per clip per feature set (min, mean, max, and the number of clips with fewer than k).
-
-**Tests:** run assemble on a fake pass-1/pass-2 tree in `tmp_path`. Check that:
-- the common set excludes a `no_peak` clip and a `missing_video` clip;
-- `frames.npy` rows match the per-clip caches;
-- pose NaN becomes 0.
-
-### Module 4: `src/dataset.py` (rewrite)
-
-**Implements:** §4.2.
-
-```python
-LABEL_MAP, SNP_LABEL                     # keep
-FEATURE_DIM = 1518
-
-@dataclass
-class FeatureSet:
-    fs_id: str; split: str; k: int
-    sequences: np.ndarray   # float32 [N, k, 1518]; rows past lengths[i] are 0
-    lengths: np.ndarray     # int64 [N], 1..k
-    level: np.ndarray       # int64 [N], 0..3
-    clip_ids: list[str]     # sorted; identical across all 22 feature sets of a split
-    person_ids: list[str]
-    @property
-    def y(self) -> np.ndarray: return (self.level >= 3).astype(np.int64)
-
-def load_feature_set(fs_id: str, split: str, root: Path = DEFAULT_ROOT) -> FeatureSet
-```
-
-Open `frames.npy` with `mmap_mode="r"` and gather rows through `frame_index.csv` and `selections.json`. Restrict to `common_clips.txt` and sort by `clip_id`. Frames within a clip stay in temporal order, because selections are stored sorted.
+It is used by the tests and `configs/synthetic.yaml`, and reads no video.
 
 **Tests:**
-- On a fake store (fixture in `tests/conftest.py`, also used in Section 5): all 22 feature sets give the same `clip_ids`; `lengths ≤ k`; padding rows are 0; no SNP; `y` matches `level ≥ 3`.
-- The same checks run on the real store, skipped when it is absent. They replace the old `test_dataset_integrity.py` data tests.
+- the feature names (1,520, no duplicates, indicators last);
+- the EngageNet and DAiSEE adapters on fake folders (including the test-label quirk and mixed extensions).
 
-### Module 5: `src/combine.py`
+Real-video behavior can only be checked after ethics approval (Section 6).
 
-**Implements:** §4.5, "Combining the selected frames", and §3.6.
+### 3.4 `src/stages.py`: units of each stage
 
-```python
-class FrameScaler:
-    def fit(self, sequences, lengths) -> "FrameScaler"   # per-feature mean/std over REAL frames only; std == 0 -> 1
-    def transform(self, sequences, lengths) -> np.ndarray  # standardized; positions >= length set to 0
-    @classmethod
-    def identity(cls, dim) -> "FrameScaler"               # mean 0, std 1, for tests
+| Stage | Unit | Output | Outcome statuses |
+|---|---|---|---|
+| `pass1` | clip | `pass1/…/<clip>.npz` | `ok`, `no_valid_frame`, `missing_video`, `timeout`, `error` |
+| `selectors` | `norm` per dataset; inputs per split; 25 selectors; 5 score files per dataset | `selectors/<dataset>/…` | Any failure stops the stage, since the learned conditions need every selector |
+| `select` | clip with ≥ 1 valid frame | `selections/…/<clip>.json` (video frame indices) | `ok`, `no_velocity_peak`, `no_bocpd_peak`, `no_learned_peak` (the first empty condition, in Table 4.1 order) |
+| `pass2` | clip with every selection non-empty | `pass2/…/<clip>.npz`, for the union of frames over all 16 conditions and 5 versions | `ok`, `hash_mismatch`, `timeout`, `error` |
+| `assemble` | dataset × split | `features/<dataset>/<split>/…` | |
+| `train` | dataset × arm × condition × version × combination, each training the 3 classifiers (1,280 units = 3,840 runs) | `study/predictions/…` | |
+| `analyze` | dataset, then both | `analysis/…` | |
 
-COMBINATIONS = ("mean", "concat", "mean_change", "mean_selfsim")
-def combined_dim(method: str, k: int) -> int
-def combine(sequences, lengths, method: str, scaler: FrameScaler) -> np.ndarray   # [N, combined_dim]
-```
+**Common clip set** (§4.2.3), per dataset and split: a clip is in it only if pass 1 is `ok`, every condition in every version kept at least one frame, and pass 2 is `ok`. The common set therefore covers both arms. Every clip outside it is listed in `exclusions.csv` with its first failing reason, and `clips.csv` holds, per clip:
+- level and participant;
+- frames, scanned frames and valid frames;
+- **face-loss rate** (share of scanned frames without a face), valid share, and frames with a face that failed the validity check;
+- the number of candidate peaks of each content-based rule;
+- pass-1 time, the number of pass-2 frames, and pass-2 time per arm.
 
-- Fit the scaler on the **real training clips of the same feature set, before SMOTE**. Reuse it for validation, test, and the synthetic sequences.
-- **Always mask by `lengths`.** Don't assume positions past the length are 0: after SMOTE, a synthetic sequence can carry non-zero values there (one parent was longer).
-- `mean`: the mean of the m raw frames.
-- `concat`: the raw frames, with positions ≥ m set to 0, flattened to `1518 * k`.
-- `mean_change`: the raw mean, then `(1/(m−1)) Σ |z_{t+1} − z_t|` over standardized frames z. It is 0 when m = 1. Length 3,036.
-- `mean_selfsim`: the raw mean, then `cos(z_i, z_j)` for i < j in the order (0,1), (0,2), …, (0,k−1), (1,2), …. A pair involving a position ≥ m gives 0. Use `cos = z_i·z_j / (‖z_i‖‖z_j‖ + 1e-12)`. Length `1518 + k(k−1)/2`.
+`outcomes.csv` logs every clip's status in each stage.
 
-These definitions follow §4.5 literally: the mean and concatenation use raw features, and only the change and similarities use standardized frames. For the SVM and RF, the whole combined vector is standardized afterwards (Module 7).
+The `features/` store has one row per extracted frame of a common clip:
+- `mediapipe.npy`: 1,486 face values from pass 2, then the 32 pose values from pass 1. NaN marks a missing value.
+- `learned.npy`: 1,280 values.
+- `frame_index.csv`: clip, frame, scan position, `pose_missing`, `face_missing`, and per-arm pass-2 seconds.
 
-**Test cases** (`tests/test_combine.py`, 2 features, `FrameScaler.identity(2)`):
+### 3.5 `src/dataset.py`: feature sets and the fill (§4.3)
 
-| Frames (k = 3, m = 3) | mean | concat | change | similarities |
-|---|---|---|---|---|
-| (1,0), (0,1), (1,0) (Ch. 3 example) | (0.667, 0.333) | (1,0,0,1,1,0) | (1, 1) | [0, 1, 0] |
-| (1,0), (1,0), (0,1) | (0.667, 0.333) | (1,0,1,0,0,1) | (0.5, 0.5) | [1, 0, 0] |
+- **`load_feature_set(store, split, arm, condition, version)`**
+  - Gathers each common clip's selected frames in temporal order: `frames [N, k, d]`, `lengths`, `level`, `participants`, and per-frame `missing` flags.
+  - Clips are sorted by id, so every condition evaluates the same clips in the same order.
+- **`fill_missing(train, val, test)`**, MediaPipe arm only:
+  - A missing value becomes its mean over the training split's real frames of the same feature set, counting only frames where that value is present.
+  - Two indicators record whether a frame's pose (no pose in pass 1) and face values (no face in pass 2) were filled, giving 1,520 values.
+  - The learned arm has no missing values.
 
-Further cases:
-- k = 5 and m = 2: concat positions 2–4 are 0, and 9 of the 10 similarities are 0 (only pair (0,1) survives).
-- m = 1: change = 0.
-- Putting 999 past `lengths` changes nothing.
-- `combined_dim`: 1518; 1518k; 3036; 1521, 1528, 1539 for k = 3, 5, 7.
-- The scaler ignores padding.
+### 3.6 `src/combine.py`: four combinations (§4.5)
 
-### Module 6: `src/model.py`
-
-**Implements:** §4.5 (classifier list).
-
-- `EngagementLSTM`:
-  - unchanged except for removing the unused options: `num_classes=2`, readouts `"mean"` and `"attention"` only, no regression mode;
-  - input `[N, k, 1518]` raw, plus lengths.
-- `EngagementMLP(input_dim)`:
-  - `Linear(input_dim, 64) → ReLU → Linear(64, 32) → ReLU → Linear(32, 2)`;
-  - input `[N, input_dim]`;
-  - no averaging inside.
-
-**Tests:**
-- Keep `test_lstm_readouts_run_and_respect_padding` (`tests/test_dataset_integrity.py:174–200`), restricted to the two readouts.
-- MLP output shape for `input_dim = 1539`.
-
-### Module 7: `src/training.py`
-
-**Implements:** §4.5 (training, SMOTE, fixed settings).
-
-```python
-@dataclass
-class RunResult:
-    val_pred: np.ndarray; val_score: np.ndarray
-    test_pred: np.ndarray; test_score: np.ndarray
-    fit_seconds: float; smote_seconds: float
-    epochs_run: int | None; best_epoch: int | None; n_train: int
-
-def set_seed(seed) -> torch.Generator      # port train.py:74-94, plus torch.use_deterministic_algorithms(True, warn_only=True)
-def smote_sequences(sequences, lengths, y, random_state=42)   # port train.py:37-72; k_neighbors=5
-def train_neural(arch, variant, train: FeatureSet, val: FeatureSet, test_sequences, test_lengths,
-                 seed, scaler, device, epochs=20, smote_cache=None) -> RunResult
-def train_sklearn(kind, combination, train: FeatureSet, val: FeatureSet, test_sequences, test_lengths,
-                  scaler, smote_cache=None) -> RunResult
-```
-
-**The training functions never receive test labels.** Pass only test sequences and lengths, so that labels can't leak structurally.
-
-**`train_neural`:**
-1. `set_seed(seed)`. Set `CUBLAS_WORKSPACE_CONFIG=":4096:8"` before CUDA is first used.
-2. SMOTE on the raw training sequences (`smote_sequences`, random state 42). The result is the same for every seed, so the driver caches it per feature set.
-3. The LSTM gets the SMOTE sequences and lengths. The MLP gets `combine(SMOTE sequences, SMOTE lengths, variant, scaler)`.
-4. DataLoader with batch 64, shuffle using the seeded generator, `drop_last=False`.
-5. Unweighted `CrossEntropyLoss`; `AdamW(lr=1e-3, weight_decay=1e-4)`; `ReduceLROnPlateau(mode="min", factor=0.5, patience=3)` stepped on validation loss.
-6. At most 20 epochs. Early stopping after 10 epochs without a strictly lower validation loss.
-7. Keep the best `state_dict` in memory (`copy.deepcopy`); no checkpoint files are needed.
-8. Predict validation and test with the best weights. `pred = argmax`, `score = softmax[:, 1]`.
-
-**`train_sklearn`:**
-1. Combine train, validation, and test.
-2. Fit a `StandardScaler` on the real training vectors and transform all three.
-3. `SMOTE(random_state=42, k_neighbors=5)` on the scaled training vectors. Cache it per (feature set, combination); the SVM and RF share it.
-4. Fit `SVC(kernel="rbf", C=1.0, gamma="scale", random_state=42)` with `score = decision_function`, or `RandomForestClassifier(n_estimators=100, random_state=42, n_jobs=-1)` with `score = predict_proba[:, 1]`. No `class_weight`.
-5. `fit_seconds` covers the classifier fit only; SMOTE time is reported separately.
+- `FrameScaler` holds the per-feature mean and SD over the training clips' real frames, after the fill and before SMOTE; a constant feature gets SD 1.
+- Mean and concatenation use the frames as they are. Change and similarities use standardized frames.
+- Every operation is masked by `lengths`.
+- **mean:** d values.
+- **concat:** d·k values, zeros for missing frames.
+- **mean_change:** 2d values; the change is 0 when m = 1.
+- **mean_selfsim:** d + k(k−1)/2 values:
+  - the cosine similarity of each pair is z_i·z_j / (‖z_i‖‖z_j‖ + 1e-12), with pairs in the order (0,1), (0,2), …;
+  - a pair involving a missing frame gives 0.
 
 **Tests:**
-- `smote_sequences` gives balanced classes, lengths in [1, k], and the first N rows equal to the input (imblearn appends synthetic rows). It is deterministic.
-- `train_neural` on a tiny synthetic set (2 epochs, CPU) twice with the same seed gives identical predictions; a different seed differs.
-- `train_sklearn` is deterministic.
+- the worked examples;
+- k = 5 with m = 2;
+- m = 1;
+- garbage past `lengths` changes nothing;
+- the dimensions;
+- the scaler ignores padding.
 
-### Module 8: `scripts/experiments/run_study.py`
+### 3.7 `src/model.py`, `src/training.py`: classifiers (§4.5)
 
-**Implements:** Algorithm 5.2.
+For each feature set:
+1. Fill (MediaPipe arm only).
+2. Combine.
+3. Standardize the combined vectors with the training split (`StandardScaler`).
+4. SMOTE (5 neighbors, `random_state = 41 + i`) on the standardized training vectors. The three classifiers share the balanced data.
 
-```
-python scripts/experiments/run_study.py [--dry_run] [--only REGEX] [--device cuda]
-    [--epochs 20] [--data_root data/processed/v2] [--out artifacts/study] [--allow_dirty] [--force]
-```
+The classifiers:
+- **MLP:**
+  - `Linear(d, 64) → ReLU → Linear(64, 32) → ReLU → Linear(32, 2)`;
+  - AdamW, lr 1e-3, weight decay 1e-4, batch 64, unweighted cross-entropy, at most 20 epochs;
+  - `ReduceLROnPlateau(0.5, patience = 3)` on validation loss, i.e. halved after more than 3 epochs without improvement;
+  - stops after 10 epochs without a strictly lower validation loss; the best weights are kept;
+  - seeded with 41 + i.
+- **SVM:** `SVC(rbf, C = 1, gamma = "scale")`. The score is `decision_function`.
+- **RF:** `RandomForestClassifier(100, random_state = 41 + i)`, no depth limit. The score is `predict_proba[:, 1]`.
 
-- **Enumeration:**
-  - Config ID is `<condition>__<classifier>__<variant>`, e.g. `cp3__lstm__attention` or `rand5__svm__mean_selfsim`.
-  - Versions follow Section 1.
-  - `--dry_run` prints counts by classifier and must show **140 configurations and 476 runs**.
-- **Loop order:** for each feature set, load train, validation, and test once, fit the `FrameScaler`, build the SMOTE caches, then run every (configuration, version) that uses this feature set. For random conditions, feature set `rand5_d44` is version 3 of all 14 `rand5` configurations.
-- **Outputs:**
-  - `predictions/<config_id>/v<i>.csv` with columns clip_id, split (`validation` or `test`), level, y_true, y_pred, score. The driver fills in the labels from the `FeatureSet`; the training functions never see them.
-  - A line in `runs.jsonl` with:
-    - config_id, condition, classifier, variant, version, seed, draw, fs_id;
-    - n_train, epochs_run, best_epoch, fit_seconds, smote_seconds, device;
-    - `git_commit`, and `git_dirty` from `git status --porcelain`;
-    - `data_fingerprint`: the sha256 of each split's `selections.json` and `common_clips.txt`;
-    - versions of torch, sklearn, imblearn, numpy, and `cv2.__version__`;
-    - a timestamp.
-- **Resumable:** skip a run whose predictions file exists, unless `--force`. Refuse to start with a dirty working tree unless `--allow_dirty`.
+No class weights and no hyperparameter search. The training functions receive only test vectors, never test labels.
 
-**Test:** the dry-run counts (140 and 476), and the version → (seed, draw) mapping.
+### 3.8 The `train` stage
 
-### Module 9: `src/stats.py` and `scripts/analysis/analyze_study.py`
+- Each unit writes three prediction files: `clip_id, split (validation | test), participant, level, y_true, y_pred, score`. They are written atomically, so a unit stopped halfway reruns all three, with identical results.
+- At the end of the stage, `study/runs.jsonl` is regenerated from the ledger: one line per run, with its settings, SMOTE counts, epochs, commit, data fingerprint and library versions.
 
-**Implements:** §4.6 (all subsections).
+### 3.9 `src/stats.py`, `src/comparisons.py`, `src/analysis.py` (§4.6)
 
-**`src/stats.py`:**
-```python
-def mcnemar_exact(correct_a, correct_b) -> tuple[int, int, float]   # port significance_tests.py:70-91
-def holm(p_values) -> np.ndarray                                    # port significance_tests.py:113-123
-def bootstrap_indices(n, n_resamples=10_000, seed=0) -> np.ndarray  # int32 [B, n], made once per analysis
-def paired_bootstrap_ci(correct_a, correct_b, idx) -> tuple[float, float]   # 2.5/97.5 percentiles, in accuracy POINTS
-def binary_metrics(y_true, y_pred, level) -> dict
-```
+**`stats.py`:**
+- exact McNemar (two-sided; one-sided for the replicability count);
+- Durkalski et al. (2003): X² = (Σ_k (b_k − c_k))² / Σ_k (b_k − c_k)², with participants as clusters, χ²(1);
+- Holm;
+- the Dror count (Eq. 4.3);
+- `ParticipantBootstrap`: one matrix of 10,000 participant resamples per test split (seed 20261208), shared by every comparison. The difference is Σ_p w_p d_p / Σ_p w_p n_p, in accuracy points;
+- metrics: accuracy, macro F1, per-class F1, MCC, the confusion matrix, and the share of levels 0, 1 and 2 predicted Highly-Engaged.
 
-`binary_metrics` returns:
-- accuracy and macro F1 (`f1_score(average="macro")`);
-- per-class F1;
-- MCC (`matthews_corrcoef`);
-- PCC (`pearsonr`), asserted equal to MCC within 1e-9 when both are defined;
-- MSE and class-wise MSE;
-- the confusion matrix `[[TN, FP], [FN, TP]]`;
-- for levels 0, 1, 2, the share of clips predicted Highly-Engaged (§4.6.1).
+**`comparisons.py`** defines the 594 comparisons per dataset, with A and B as in §4.6.2:
+- F1 content vs positional;
+- F2 content vs random;
+- F3 positional vs random;
+- F4 changepoint vs BOCPD;
+- F5 k = 3 vs 5, 3 vs 7, 5 vs 7 within each rule;
+- F6 SME vs positional;
+- F7 each representation vs the mean in each condition;
+- F8 learned vs changepoint, BOCPD and random;
+- F9 learned arm vs MediaPipe arm.
 
-**Test cases** (`tests/test_stats.py`); the first two are the manuscript's own examples (§3.8):
+It also defines the outcome rules, the combined outcome, Tables 4.4 and 4.5 as data, and the generalization rule.
 
-| Input | Expected |
+**`analysis.py`** writes to `analysis/<dataset>/`:
+
+| File | Content |
 |---|---|
-| McNemar, b = 60, c = 40 | p = 0.0569 |
-| Holm on [0.01, 0.03, 0.04] | [0.03, 0.06, 0.06]; only the first < 0.05 |
-| b = c = 0 | p = 1 |
-| random binary vectors | MCC = PCC; MSE = 1 − accuracy |
-| hand example with levels | the per-level rates by hand |
+| `metrics_runs.csv`, `metrics_configs.csv` | Every metric per run and split; mean ± SD over versions |
+| `best_configuration_ranking.csv`, `best_configuration_test.csv` | Configurations (arm × condition × classifier × combination, 384 per dataset) ranked by mean **validation** macro F1, then by validation accuracy, then by design order. The winner's test metrics |
+| `comparisons_by_version.csv` | b, c, two-sided and one-sided McNemar p, Durkalski p, the difference and its 95% and 90% intervals, per comparison and version. Holm is applied within family × scope × version, separately to the McNemar and Durkalski p-values |
+| `comparisons.csv` | The outcome of each comparison. Reliable: significant (Holm, McNemar) in all 5 versions with the same sign. Equivalent: 90% CI within [−2, +2] in all 5. Four outcomes. The same outcome computed with Durkalski p-values is reported beside it |
+| `durkalski_disagreements.csv` | Comparison-versions where the two tests disagree on significance |
+| `combined_outcomes.csv`, `table_4_4_interpretation.csv`, `table_4_5_interpretation.csv` | Families 1–6 and 8, combined over the six cells (≥ 4 and none opposite; a reliable difference smaller than the margin counts as reliable), and the planned interpretation |
+| `family7_replicability_counts.csv`, `family7_decisions.csv` | k̂ in both directions per arm × representation × classifier × version (α = 0.05/9); "improves on the mean" requires k̂ ≥ 9 and a reverse count of 0 in every version |
+| `full_budget_subset_*.csv` | Families 1–4 and 8 repeated on the test clips where every rule, in every version, kept min(k, n) frames, with subset sizes by class |
+| `selection_descriptives_<split>.csv`, `clips_by_level_<split>.csv`, `exclusions_by_level_<split>.csv` | Per condition: frames per clip, clips with fewer than k, positions by fifth of the clip, fill rates, and pass-2 time per clip and arm. Per level: face-loss rate, valid share, and exclusions |
+| `summary.json` | Counts, including comparisons tested by family, which should match 18/18/9/9/45/3/144/27 and 48 |
 
-**`analyze_study.py`** writes its outputs to `artifacts/study/analysis/`.
+`analysis/generalization/` holds:
+- the combined selection outcomes of both datasets;
+- each comparison's outcome in both datasets;
+- the family-7 decisions in both datasets.
 
-1. **Metrics.**
-   - Per run and split → `metrics_runs.csv`.
-   - Per configuration, mean ± SD over versions → `metrics_configs.csv`.
-   - Frames per clip per feature set → `frames_per_clip.csv`.
-   - Processing time → `processing_time.csv`: per clip and feature set, the pass-2 time is the sum of its frames' `pass2_seconds`; pass 1 per clip comes from the outcome logs and is reported once; training time comes from the manifest.
-2. **Comparisons** (test predictions only). The families are declared as data:
+Each row is labeled `general`, `not replicated` or `inconclusive in both`.
 
-   | Family | (a, b), for each classifier with the mean / averaging readout | Count |
-   |---|---|---|
-   | 1 Content vs. position | (cp*k*, pos*k*), k = 3, 5, 7 | 12 |
-   | 2 Content vs. chance | (cp*k*, rand*k*) | 12 |
-   | 3 Position vs. chance | (pos*k*, rand*k*) | 12 |
-   | 4 Frame budget | rule ∈ {pos, rand, cp}: (3, 5), (3, 7), (5, 7) | 36 |
-   | 5 Clip boundaries | (sme3, pos3) | 4 |
-   | 6 Temporal representation | MLP, SVM, RF: (each of concat, mean_change, mean_selfsim; mean) × 10 conditions; LSTM: (attention, mean) × 10 | 100 |
-
-   Assert the counts. The accuracy difference is a − b, in points.
-3. **Versions.** A comparison has 5 versions if either side has 5; version *i* pairs version *i* of each side, and a 1-version side reuses its single run. Otherwise it has 1. Compute for every version: b, c, the McNemar p, the difference, and the bootstrap CI. Use **one** index matrix for all comparisons.
-4. **Holm.** For each family and each version index *i* = 1…5, correct the family's p-values together:
-   - a 5-version comparison contributes its version *i*;
-   - a 1-version comparison contributes its single p in every pass, and counts as significant only if it is significant in all five passes.
-
-   This is the rule proposed as manuscript item M3. It **must be settled before any real test predictions are analyzed** (Section 6).
-5. **Outcome** for each comparison:
-   - *reliable* = significant in every version **and** the same sign in every version;
-   - *equivalent* = the CI lies within [−2, +2] points in every version;
-   - the label is "reliable difference smaller than the margin" if both hold, "reliable difference" or "equivalent" if one holds, and "inconclusive" if neither holds.
-6. **Table 4.4 pattern** for each (k, classifier), from families 1–3, as the first matching row in table order. → `patterns_table44.csv`
-7. **Family 6 summary:**
-   - for each classifier × representation, count the conditions where the representation is reliably better, equivalent, or reliably worse than the mean;
-   - "improves on the mean" means ≥ 5 reliably better and 0 reliably worse. → `family6_summary.csv`
-8. **Best configuration** (§4.6.6):
-   - rank the 140 configurations by mean **validation** macro F1;
-   - the selection code reads only `split == "validation"`;
-   - write the ranking to `best_config.csv`, and print the top configuration's test metrics once.
-9. Refuse to run unless the manifest has all 476 runs `ok`. Use `--allow_incomplete` for synthetic and smoke data.
-
-**Tests:**
-- Family counts (176).
-- A hand-built mixed family for the Holm passes.
-- Outcome labels from synthetic CIs, including the boundary at ±2.
-- Shuffling the test predictions leaves the best-configuration choice unchanged.
-
-### Module 10: housekeeping (do the tag first)
-
-1. Tag the current state before removing anything:
-   ```
-   git tag -a prelim-icce2026 -m "Code state of the ICCE 2026 preliminary study" 24d65cf
-   ```
-   (or the HEAD you are on), and push the tag.
-2. Remove, after the tag: `src/train.py`, `src/evaluate.py`, `src/train_traditional.py`, `scripts/experiments/run_ablation_threshold3.py`, and `scripts/analysis/{summarize_threshold3,smote_delta,significance_tests,analyze_rf_feature_importance}.py`. Also remove `scripts/extraction/benchmark_feature_extraction_time.py`, since the timing now comes from the outcome logs and `frame_index.csv`.
-3. Update `environment.yml`:
-   - `python=3.11`;
-   - a `pip:` section pinned to the installed versions: `mediapipe==0.10.9`, `rembg==2.0.69`, `onnxruntime==1.16.3`, `opencv-python==4.13.0.90`, `opencv-contrib-python==4.13.0.90`, `opencv-python-headless==4.11.0.86`, `openpyxl==3.1.5`.
-
-   Don't uninstall any of the three OpenCV packages: mediapipe requires the contrib build and rembg the headless one. The `cv2` actually loaded is **4.11.0**. Don't change the environment during the study, since decoding and resizing could change; the manifest records `cv2.__version__`.
-4. Update README (pipeline and layout), AGENTS.md (condition IDs replace `SUPPORTED_SAMPLING_METHODS`; the dataset section points to `load_feature_set`), and `docs/experiments.md` (a main-study protocol section: the 22-feature-set common set, versions, output paths, the tag).
+The analysis refuses to run unless all runs have predictions (`analysis.allow_incomplete` is for synthetic tests).
 
 ---
 
-## 5. Verification and run order
+## 4. Configuration
 
-1. **Unit tests:** `conda run -n thesis-engagenet python -m pytest tests/ -v`. Every case above passes without data.
-2. **Synthetic end-to-end.** The fixture writes a fake `data/processed/v2` tree (~200 clips per split, random features). Then:
-   - `run_study.py --data_root <fake> --out <tmp> --epochs 2 --allow_dirty` gives 476 runs;
-   - `analyze_study.py --allow_incomplete` gives 176 comparisons and a best configuration chosen from validation only.
-3. **Real-clip smoke test** (only after ethics approval; decided 16 Nov, and stated in the ethics forms and §4.7). Run 20 clips per split, with `--limit 20 --out_root` and `--data_out` pointing to a scratch folder, through all three stages. Check that:
-   - every clip has an outcome row, and every hash check passes;
-   - **the new `cp5` and `cp7` frame indices equal the `frame_id`s in `data/processed/{5,7}-changepoint-test.csv` for the same clips.** Pass 1 and smoothing are unchanged, so any difference is a bug, or a different OpenCV or MediaPipe build than in July;
-   - pass-2 features are close to the old values (differences come only from dropping the JPEG round trip);
-   - per-frame and per-clip times give the full extraction time: about 11,300 clips × (pass 1 + up to ~57 frames × pass-2 time) ÷ workers;
-   - then you delete the scratch outputs.
-4. **Full extraction** (after ethics approval). Run validation and test first, through pass 1 and pass 2. Run training when its download is complete. Then assemble all three splits.
-5. `run_study.py` (476 runs), then `analyze_study.py`.
-6. Log every real run in `docs/experiments.md` with its template.
-
-**Budget.** About 73 GB is free on C:.
-- The remaining training videos take ~13 GB.
-- The pass-1 store takes ~0.3 GB without landmarks.
-- The pass-2 cache takes ~4 GB, at ≤ 57 frames per clip, against 108 for the old per-condition extraction.
-- `frames.npy` takes ~4 GB over the three splits.
-
-In July, extraction ran at about 5 h per 2,250 clips on 8 workers, mostly pass 1, so one pass 1 over ~11,300 clips is about 25 h. The smoke test gives the pass-2 figure.
+`configs/study.yaml` says where the data are, how many processes to use, and which EmotiEffNet weights to load. Every design setting is a constant in the code, as Chapter 4 fixes it. `configs/synthetic.yaml` runs the same pipeline on made-up clips. A `study:` block (conditions, combinations, classifiers, versions) can shrink the training grid. It exists for tests only and is recorded in the config hash.
 
 ---
 
-## 6. Settle before any real test predictions are analyzed
+## 5. Review fixes kept from the 23 November review
 
-These are protocol choices. §1.4 says the protocol is fixed before results are seen, so settle them in writing first, then freeze the analysis code with a tag (e.g. `analysis-frozen`).
+These fixes from the earlier review are kept:
+- **C1:** sequential decode with hash checks.
+- **C2:** frames stay in memory.
+- **C3:** no Pose Landmarker in pass 2.
+- **C4:** pass 1 is stored once, and every rule selects from it.
+- **C5:** persistent workers with a timeout.
+- **C6:** explicit `FEATURE_NAMES`.
+- **C7:** the common set is computed at assembly.
+- **C8:** no class weights anywhere.
+- **C9:** validation and test predictions with `level`, plus MCC.
+- **C10:** the MLP takes a precomputed vector.
+- **C12:** one process per worker, with feature stores cached.
+- **C14:** smoothing has the right length for short runs.
 
-1. **M3:** the Holm rule for mixed families and the same-direction requirement (Module 9, step 4).
-2. **A "reliable difference smaller than the margin" outcome in Table 4.4 and the family-6 counts:** does it count as ">" (reliable), as "≈" (equivalent), or separately? I suggest counting it as reliable for the patterns and listing it separately in the family-6 counts.
-3. **Ties in the best-configuration ranking:** unlikely at four decimals. If they happen, report all tied configurations.
+C11 (new analysis) and C13 (environment) are superseded by Sections 3.9 and 4.
 
 ---
 
-## 7. What I check when I review a module
+## 6. Verification and run order
 
-- It does what the manuscript section says. Every test case from this spec is present and passes.
-- No test labels reach training or selection, and validation alone chooses the best configuration.
-- Seeds, draws, and the version pairing are right, and two runs give identical output.
-- Edge cases: n = 0, n ≤ k, m = 1, and garbage past `lengths`.
-- No images on disk, no dead options, and no hard-coded paths outside the CLI defaults.
+**Now (synthetic only):**
+```
+conda run -n thesis-engagenet python -m pytest -m "not slow"     # unit tests, about a minute
+conda run -n thesis-engagenet python -m pytest -m slow           # end-to-end, a few minutes
+```
+The end-to-end tests:
+- run the whole pipeline on made-up clips;
+- kill it with SIGKILL at random moments, resume, and require identical results and no unit left undone. Most sessions are killed 0–4 s after finishing their first unit, so kills land inside every stage. Every fourth is killed at a random time, so kills also land during start-up and between stages;
+- check that one Ctrl+C stops cleanly;
+- check that `--status` and the progress log continue from the units already done;
+- check that a changed config refuses to continue.
+
+**After ethics approval, in this order:**
+1. Pin `environment.yml` to the versions on the computer that will run the study, and commit.
+2. **Landmark check (§4.3):** 100 random selected frames per split and dataset, overlaid and rated by eye. It needs only pass 1 and selection: `--until select`. It is not yet scripted (next round).
+3. The full run: `python scripts/run_pipeline.py --config configs/study.yaml`. `--until assemble` finishes extraction first, if wanted.
+4. Log the run in `docs/experiments.md`.
+
+**Storage:**
+- Pass 1 keeps each valid frame's 2-D landmarks, about 0.6 MB per clip, so about 12 GB for both datasets.
+- Selector inputs take about 2 bytes × 988 per valid frame.
+- Pass 2 keeps up to about 70 frames per clip (the union over 16 conditions and 5 versions). Plan about 30 GB free.
+
+---
+
+## 7. Open details and how the code settles them
+
+These are choices Chapter 4 doesn't fix. Each is a protocol decision, so it should be confirmed **before any real test prediction is analyzed**.
+
+| # | Detail | Code's resolution | Manuscript |
+|---|---|---|---|
+| 1 | BOCPD scoring range | Frames with L valid frames before them and at least L from them onward in their run: 0-based t ∈ [L, r − L]. A run needs 2L = 14 frames; 13 give no candidate, 14 give one (frame L + 1) | Suggest CH4:208: "...only if at least L valid frames of its own run lie before it and L from it onward" instead of "on each side" |
+| 2 | Run-length cap | Run lengths beyond 50 are dropped and the rest renormalized (as in the defended illustration code) | Fine as is |
+| 3 | PCA details | SVD of the clip's centered 956-value landmark matrix; SD with ddof 0; components independent (D45) | Fine as is |
+| 4 | Edge frames and short runs | `find_peaks` never returns a run's first or last frame. A run of one frame has velocity 0. Smoothing restarts in each run | Fine as is (same as the preliminary study on single-run clips) |
+| 5 | Which frames the training mean is taken over | Each feature set's training-split real frames where the value is present. All 32 pose values count as missing when no pose is detected | Could add "over the training frames of the same condition" |
+| 6 | Learned-selector details | 20% of the selector's own training participants for early stopping; groups balanced by clip count, redrawn per version; embedding and attention 64; missing pose = training mean; frames chosen from attention peaks within runs, like the content rules | Could add the hold-out share |
+| 7 | EmotiEffNet weights | `enet_b0_8_best_vgaf`, the library's default B0 model. The library describes its models as pretrained on VGGFace2 and fine-tuned on AffectNet. The `_vgaf` suffix suggests the checkpoint chosen on VGAF, which its README doesn't state; the other B0 options are `enet_b0_8_best_afew` and `enet_b0_8_va_mtl` | **Choose and name the model in §4.3** |
+| 8 | Crop | Tight landmark box, no margin, not squared. The library resizes it to 224 × 224, as in its own face-crop pipeline | Fine as is |
+| 9 | Best configuration | Includes the feature arm (384 configurations per dataset). Ties are broken by validation accuracy, then design order | §4.6.6 lists condition, combination and classifier; **add "and feature arm"** |
+| 10 | Durkalski disagreement | Each test is Holm-adjusted within its family separately; a disagreement is significant under one and not the other, in the same version. The outcome under Durkalski is also reported | Could state this |
+| 11 | Equivalence bounds | The 90% CI must lie within [−2, +2], bounds included | Fine as is |
+| 12 | Learned > random | Table 4.5 has no row for it; reported as "no planned interpretation" | Consider adding a row |
+| 13 | Failed clips | A clip that errors or times out is retried once, then leaves the common set with that reason | Fine as is |
+| 14 | DAiSEE participant and frame rate | Participant = participant folder. The frame rate is read from each file and recorded; nothing depends on it | Fine as is |
+| 15 | Full-budget subset re-test | The subset differs by budget, so Holm is applied within family × arm × version among that budget's comparisons. Intervals use the same participant resamples, restricted to the subset's clips | Could state this |
+
+---
+
+## 8. What I check when I review a module
+
+- It does what the manuscript section says, and every test above is present and passes.
+- No test label reaches training or selection, and validation alone chooses the best configuration and stops the MLP.
+- Seeds and versions are paired correctly, and a stopped-and-continued run gives identical output.
+- Edge cases: n = 0, n ≤ k, m = 1, runs shorter than 14, and garbage past `lengths`.
+- No images on disk, no clip read before ethics approval, and nothing under `data/` or `artifacts/` committed.
