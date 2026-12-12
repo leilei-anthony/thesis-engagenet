@@ -1,7 +1,8 @@
-# Made-up clips for testing the whole pipeline before ethics approval. No video is read.
-#   python scripts/run_pipeline.py --config configs/synthetic.yaml --allow_dirty
+# Made-up clips for testing the whole pipeline. No video is read.
+#   python scripts/run_pipeline.py --config configs/synthetic.yaml --allow_dirty --allow_missing_videos
 run_dir: artifacts/runs/synthetic
 backend: synthetic
+test_run: true                      # allows --allow_dirty; never set it in a real study config
 
 workers: 2
 train_workers: 2
@@ -23,6 +24,7 @@ datasets:
     adapter: synthetic
     participants: {train: 10, validation: 4, test: 6}
     clips_per_participant: 6
+    id_style: daisee                # ids made only of digits, as DAiSEE's are
 
 analysis:
   allow_incomplete: false

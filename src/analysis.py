@@ -19,6 +19,7 @@ from stats import (
     ALPHA, EQUIVALENCE_MARGIN, ParticipantBootstrap, binary_metrics, discordant, durkalski,
     holm, mcnemar_exact, mcnemar_one_sided, replicability_count,
 )
+from tables import read_table
 
 PREDICTION_COLUMNS = ["clip_id", "split", "participant", "level", "y_true", "y_pred", "score"]
 
@@ -37,7 +38,7 @@ class Predictions:
         key = (config.id, version)
         if key not in self._cache:
             path = prediction_path(self.root, self.dataset, config, version)
-            self._cache[key] = pd.read_csv(path) if path.exists() else None
+            self._cache[key] = read_table(path) if path.exists() else None
         return self._cache[key]
 
     def test(self, config, version):
@@ -264,7 +265,7 @@ def replicability(versions_table):
 def full_budget_clips(store_dir, k):
     """Test clips for which every rule, in every version, kept min(k, n) frames."""
     selections = json.loads((Path(store_dir) / "selections.json").read_text())
-    clips = pd.read_csv(Path(store_dir) / "clips.csv").set_index("clip_id")
+    clips = read_table(Path(store_dir) / "clips.csv").set_index("clip_id")
     common = [c for c in (Path(store_dir) / "common_clips.txt").read_text().splitlines() if c]
     keep = set()
     for clip in common:
@@ -289,8 +290,8 @@ def selection_descriptives(store_dir):
     rates and second-pass time, per condition, over the common clips of one split."""
     store_dir = Path(store_dir)
     selections = json.loads((store_dir / "selections.json").read_text())
-    clips = pd.read_csv(store_dir / "clips.csv").set_index("clip_id")
-    index = pd.read_csv(store_dir / "frame_index.csv")
+    clips = read_table(store_dir / "clips.csv").set_index("clip_id")
+    index = read_table(store_dir / "frame_index.csv")
     row = {(c, int(f)): i for i, (c, f) in enumerate(zip(index["clip_id"], index["frame_idx"]))}
     common = [c for c in (store_dir / "common_clips.txt").read_text().splitlines() if c]
     out = []
@@ -331,7 +332,7 @@ def selection_descriptives(store_dir):
 
 
 def clip_descriptives(store_dir):
-    clips = pd.read_csv(Path(store_dir) / "clips.csv")
+    clips = read_table(Path(store_dir) / "clips.csv")
     clips["common"] = clips["exclusion"].isna()
     by_level = clips.groupby("level").agg(
         clips=("clip_id", "size"), in_common_set=("common", "sum"),
@@ -373,7 +374,7 @@ def analyze_dataset(predictions_root, features_root, dataset, out_dir, allow_inc
 
     tick(1, "comparisons")
     test_dir = Path(features_root) / dataset / "test"
-    test_clips = pd.read_csv(test_dir / "clips.csv").set_index("clip_id")
+    test_clips = read_table(test_dir / "clips.csv").set_index("clip_id")
     common = sorted(c for c in (test_dir / "common_clips.txt").read_text().splitlines() if c)
     bootstrap = ParticipantBootstrap(test_clips.loc[common, "participant"].astype(str).to_numpy())
     comparisons = planned_comparisons()
@@ -454,7 +455,7 @@ def generalize(analysis_root, datasets, out_dir):
 
     def read(dataset, name):
         path = analysis_root / dataset / name
-        return pd.read_csv(path) if path.exists() and path.stat().st_size > 1 else pd.DataFrame()
+        return read_table(path) if path.exists() and path.stat().st_size > 1 else pd.DataFrame()
 
     combined = [read(d, "combined_outcomes.csv") for d in datasets]
     rows = []

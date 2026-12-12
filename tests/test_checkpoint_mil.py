@@ -9,7 +9,7 @@ import pandas as pd
 import pytest
 
 import checkpoint as ck
-from datasets import daisee_clips, engagenet_clips, engagenet_participant
+from datasets import Clip, daisee_clips, engagenet_clips, engagenet_participant, take_subset
 from runner import run_units
 
 
@@ -27,14 +27,41 @@ def test_atomic_write_leaves_no_partial_file(tmp_path):
     assert path.exists() and not stray.exists()
 
 
-def test_atomic_npy(tmp_path):
-    with ck.AtomicNpy(tmp_path / "m.npy", (4, 3), np.float16) as m:
-        m[:] = 1.5
-    assert np.load(tmp_path / "m.npy").sum() == 18
+def test_atomic_npy_writer(tmp_path):
+    with ck.AtomicNpyWriter(tmp_path / "m.npy", (4, 3), np.float16) as m:
+        m.append(np.full((1, 3), 1.5))
+        m.append(np.full((3, 3), 2.0))
+    loaded = np.load(tmp_path / "m.npy")
+    assert loaded.dtype == np.float16 and loaded.shape == (4, 3) and loaded.sum() == 22.5
+    np.testing.assert_array_equal(np.load(tmp_path / "m.npy", mmap_mode="r")[0], [1.5, 1.5, 1.5])
+    # The file can be replaced while nothing maps it (it failed on Windows with a memory map).
+    with ck.AtomicNpyWriter(tmp_path / "m.npy", (1, 3), np.float16) as m:
+        m.append(np.zeros((1, 3)))
+    assert np.load(tmp_path / "m.npy").shape == (1, 3)
+    # A crash, too few rows or too many rows leave nothing behind.
     with pytest.raises(RuntimeError):
-        with ck.AtomicNpy(tmp_path / "n.npy", (2, 2), np.float32):
+        with ck.AtomicNpyWriter(tmp_path / "n.npy", (2, 2), np.float32) as m:
+            m.append(np.zeros((1, 2)))
             raise RuntimeError("crash")
-    assert not (tmp_path / "n.npy").exists() and not list(tmp_path.glob("n.npy*"))
+    with pytest.raises(ValueError, match="1 rows written"):
+        with ck.AtomicNpyWriter(tmp_path / "n.npy", (2, 2), np.float32) as m:
+            m.append(np.zeros((1, 2)))
+    with pytest.raises(ValueError, match="more than"):
+        with ck.AtomicNpyWriter(tmp_path / "n.npy", (2, 2), np.float32) as m:
+            m.append(np.zeros((3, 2)))
+    assert not list(tmp_path.glob("n.npy*"))
+
+
+def test_read_table_keeps_numeric_ids_as_text(tmp_path):
+    from tables import read_table
+
+    path = tmp_path / "clips.csv"
+    ck.atomic_write_csv(path, pd.DataFrame({"clip_id": ["0100000003", "5000441001"],
+                                            "participant": ["010000", "500044"], "level": [3, 2]}))
+    frame = read_table(path)
+    assert frame["clip_id"].tolist() == ["0100000003", "5000441001"]
+    assert frame["participant"].tolist() == ["010000", "500044"]
+    assert frame["level"].tolist() == [3, 2]
 
 
 def test_ledger_lifecycle(tmp_path):
@@ -101,13 +128,15 @@ def test_run_units_in_worker_processes(tmp_path):
 
 def test_manifest_refuses_changes(tmp_path):
     ledger = ck.Ledger(tmp_path / "state.sqlite")
-    base = {"code": {"commit": "abc", "trees": {"src": "t1"}, "dirty": False, "dirty_files": []},
+    base = {"code": {"commit": "abc", "dirty": False, "dirty_files": []},
             "config_sha256": "c1", "libraries": {"numpy": "2"}, "data": {"d": "h1"}}
     assert ck.check_or_record_manifest(ledger, base) is False
-    assert ck.check_or_record_manifest(ledger, base) is True
-    changed = {**base, "code": {**base["code"], "trees": {"src": "t2"}}}
-    with pytest.raises(ck.ManifestMismatch, match="src"):
-        ck.check_or_record_manifest(ledger, changed)
+    # A new commit doesn't stop a resume (each stage's code is checked by codelock), but
+    # every session's commit is recorded.
+    assert ck.check_or_record_manifest(ledger, {**base, "code": {**base["code"], "commit": "def"}}) is True
+    assert [s["commit"] for s in ledger.get_meta("sessions")] == ["abc", "def"]
+    with pytest.raises(ck.ManifestMismatch, match="numpy"):
+        ck.check_or_record_manifest(ledger, {**base, "libraries": {"numpy": "3"}})
     with pytest.raises(ck.ManifestMismatch, match="config"):
         ck.check_or_record_manifest(ledger, {**base, "config_sha256": "c2"})
     with pytest.raises(ck.ManifestMismatch, match="data"):
@@ -174,6 +203,31 @@ def test_daisee_adapter_takes_listed_and_labeled_clips(tmp_path):
 
 
 # -- learned selector -------------------------------------------------------------------
+
+def test_subset_takes_first_participants_with_videos():
+    clips = [Clip("d", "train", f"{p}_{c}", p, 1, None if (p, c) in {("p1", 0), ("p2", 0), ("p2", 1)}
+                  else f"/v/{p}_{c}.mp4")
+             for p in ("p3", "p1", "p2", "p0") for c in range(3)]
+    clips = [c for c in clips if not (c.participant == "p0")]   # p0 has no clips at all
+    clips += [Clip("d", "train", "p0_0", "p0", 1, None)]        # and p0's only clip has no video
+    taken = take_subset(clips, {"participants": {"train": 2}, "clips_per_participant": 1}, "train")
+    # p0 has no video, so the first two participants with one are p1 and p2. p2's only video is p2_2.
+    assert [c.clip_id for c in taken] == ["p1_1", "p2_2"]
+
+
+def test_peak_memory_is_kept_per_process():
+    from live import Resources
+    r = Resources()
+    if r.psutil is None:
+        pytest.skip("psutil is not installed")
+    first = r.measure([])["peak_rss_mb"]["main"]
+    blob = bytearray(200 * 2**20)        # 200 MB more while it is measured
+    blob[::4096] = b"x" * len(blob[::4096])
+    second = r.measure([])["peak_rss_mb"]["main"]
+    del blob
+    third = r.measure([])["peak_rss_mb"]["main"]
+    assert second > first + 150 and third == second
+
 
 def test_participant_folds_are_balanced_and_seeded():
     from selector_mil import participant_folds

@@ -6,7 +6,7 @@ When this spec and the manuscript disagree, **the manuscript wins**. Section 7 l
 
 The preliminary study's code is kept at the tag `prelim-icce2026`; the old scripts are removed from `main` (D36).
 
-**Status:** written and tested on synthetic data only. No clip has been processed. The ethics gate forbids processing any clip, including a smoke test, before approval.
+**Status (12 December 2026):** ethics approval is granted. All tests pass on this Windows PC (102 unit tests and 8 end-to-end tests on made-up clips), and a smoke run on 133 real clips passed every check (§6). Clips stored above 30 fps are read at 30 fps (§7, item 17). The main run waits for the rest of the EngageNet training videos, the approval reference in `configs/study.yaml`, and the §4.3 sentence on reading at 30 fps.
 
 ---
 
@@ -25,7 +25,7 @@ The preliminary study's code is kept at the tag `prelim-icce2026`; the old scrip
 | Learned selectors | 5 versions × 5 participant groups = 25 per dataset |
 | Comparisons | Per dataset and arm, families 1–8 hold 18, 18, 9, 9, 45, 3, 144 and 27 (273). Family 9 holds 48 per dataset. In all: **1,188** |
 
-`python scripts/run_pipeline.py --dry_run` prints these counts from the code.
+`python scripts/run_pipeline.py --config configs/study.yaml --dry_run` prints these counts from the code.
 
 ---
 
@@ -38,7 +38,7 @@ python scripts/run_pipeline.py --config configs/study.yaml
 This runs every stage, for both datasets, in order:
 
 ```
-pass1 → selectors → select → pass2 → assemble → train → analyze
+pass1 → cues → selectors → select → pass2 → assemble → train → analyze
 ```
 
 The run can be stopped at any time:
@@ -51,39 +51,48 @@ Running the **same command** again continues: only units that were running are r
 | Piece | File | What it does |
 |---|---|---|
 | Ledger | `src/checkpoint.py` (`Ledger`) | SQLite (WAL, `synchronous=FULL`) at `<run_dir>/state.sqlite`. One row per unit: pending, running, done or failed. Only the main process writes to it |
-| Atomic writes | `src/checkpoint.py` (`atomic_*`, `AtomicNpy`) | Each output is written to a temporary file, flushed with fsync, and renamed into place. A unit is marked done only after its files are in place |
+| Atomic writes | `src/checkpoint.py` (`atomic_*`, `AtomicNpyWriter`) | Each output is written to a temporary file, flushed with fsync, and renamed into place. A unit is marked done only after its files are in place. Large matrices are written block by block through a plain file handle, never a memory map, because Windows can't rename a file that is still mapped |
 | Restart | `scripts/run_pipeline.py` | On start, it deletes leftover temporary files and sets "running" units back to pending, giving back the attempt they had started, since the stop wasn't their fault. It also sets "done" units whose output files are missing back to pending |
-| Workers | `src/runner.py` | Persistent `spawn` processes, one pipe each, a per-clip timeout, and dead or stuck workers replaced. BLAS and torch threads are fixed per worker (`threads_per_worker`) |
-| Stop | `src/runner.py` (`StopFlag`) | The first SIGINT or SIGTERM stops new units from starting; the second stops at once |
+| Workers | `src/runner.py` | Persistent `spawn` processes, one pipe each, a per-clip timeout, and dead or stuck workers replaced. BLAS and torch threads are fixed per worker (`threads_per_worker`). Workers ignore Ctrl+C and Ctrl+Break, which reach every process of the console. Only the main process decides what a stop means. The timeout counts only time a unit could run: time frozen, and gaps of more than 30 s in the main loop (the computer slept), are left out |
+| Stop | `src/runner.py` (`StopFlag`) | The first SIGINT, SIGTERM or SIGBREAK stops new units from starting; the second stops at once |
+| Pause | `src/control.py`, `scripts/monitor.py` | `<run_dir>/control.json` holds `run`, `pause`, `freeze` or `stop`, written by the monitor's buttons or `--control pause|freeze|resume|stop`. Pause: no new unit or stage starts, running units finish, workers stay loaded. Pause now (`freeze`): the workers are also suspended at once (psutil). Stop: as one Ctrl+C. Every start resets it to `run`. Pausing never touches the ledger, and a test requires a paused and frozen run to give the same results as one that never paused |
+| Live status | `src/live.py` | A thread of the main process rewrites `<run_dir>/live.json` every second: the state, the stage with done/total/failed, rate and time left, each worker's unit and inner progress, CPU and memory (current and peak per process), and a heartbeat |
+| Monitor | `scripts/monitor.py` | `python scripts/monitor.py --config configs/study.yaml` serves one page on `127.0.0.1` (this computer only), refreshed every 2 s: a bar per stage, the workers, CPU and memory, exclusions so far by reason, failures, and the end of the log, with Pause, Pause now, Resume and Stop. It reads the ledger through a read-only connection. Its buttons need a random token printed into the page, and requests with another `Host` are refused, so other web pages can't press them. It shows no image |
 | Determinism | everywhere | Every seed comes from the unit's identity (`version_seed(v)`, `(seed, crc32(clip_id))`, `(seed, fold)`), never from the order of work or the time. Torch runs on CPU with `use_deterministic_algorithms(True)` and a fixed thread count |
-| Lock | `src/checkpoint.py` (`check_or_record_manifest`) | The first start records:<ul><li>the commit and the trees of `src/`, `scripts/`, `configs/` and `environment.yml`;</li><li>the config hash, leaving out `run_dir`, `workers` and `train_workers`, which change where the run lives and how many processes it uses but never its results (`threads_per_worker` stays in, since the BLAS thread count can change the last digits of a sum);</li><li>library versions, read from the installed package metadata without importing anything: numpy, scipy, pandas, scikit-learn, imbalanced-learn, torch, torchvision, threadpoolctl, each installed OpenCV package, mediapipe and emotiefflib;</li><li>a data fingerprint: label-file hashes, each clip's id, level, participant and video size, and the MediaPipe model hashes.</li></ul>A resume that finds any difference refuses and lists it. Uncommitted edits in those paths are refused (`--allow_dirty` is for synthetic tests only). Manuscript edits don't block a resume |
+| Lock | `src/checkpoint.py` (`check_or_record_manifest`) | The first start records:<ul><li>the config hash, leaving out `run_dir`, `workers` and `train_workers`, which change where the run lives and how many processes it uses but never its results (`threads_per_worker` stays in, since the BLAS thread count can change the last digits of a sum). Paths in the config are hashed as written, so moving the repository doesn't block a resume;</li><li>library versions, read from the installed package metadata without importing anything: numpy, scipy, pandas, scikit-learn, imbalanced-learn, torch, torchvision, threadpoolctl, each installed OpenCV package, mediapipe and emotiefflib;</li><li>a data fingerprint: label-file hashes, each clip's id, level, participant and video size, and the SHA-256 of the two MediaPipe models and of the EmotiEffNet weights;</li><li>the ethics approval reference from the config.</li></ul>A resume that finds any difference refuses and lists it. Every session appends its commit to the ledger. Uncommitted edits in `src/`, `scripts/`, `environment.yml` or the config in use are refused. `--allow_dirty` is accepted only for configs with `test_run: true`. Manuscript edits and other configs don't block a resume |
+| Code locks | `src/codelock.py` | Each stage is locked to its own code. When a stage first starts, the ledger records the git blob hash of its module and of every `src/` module it uses, found by following `import` statements (also inside functions) and the `"module:function"` strings that name what workers run. On resume, a started stage whose files changed refuses, naming the stage and the files. So a fix to the analysis after extraction blocks only `analyze`, which `--redo analyze` then runs again without re-extracting. Scheduling code (`runner`, `checkpoint`, `codelock`, `control`, `live`, `stages/common.py`, `stages/__init__.py`, `scripts/`) is in no lock: it never decides a result, and the kill-and-resume test shows it doesn't change one. A test checks that editing `analysis.py` blocks only `analyze`, and `selection.py` blocks `selectors`, `select` and everything after |
 | Progress | `src/runner.py` (`Progress`) | An overall bar (`Stage 4/7 pass2`), a bar for the current stage (done/total, rate, time left, failures), and temporary inner bars for selector and MLP epochs. After a resume, each bar starts from the units already done. Progress is also appended to `<run_dir>/progress.log` |
 | Status | `--status` | Done/total, failures with their last message, and the estimated time left, per stage, without running anything |
-| Failures | `src/runner.py` | A failed unit (error, timeout, hash mismatch) is retried once at the end of its stage, then left as failed and reported. Its clip leaves the common set with that reason. A stage is marked complete once every unit is done or has failed twice. A complete stage is never revisited, so later stages always build on fixed inputs |
+| Failures | `src/runner.py` | A failed unit (error, timeout, hash mismatch) is retried once at the end of its stage, then left as failed and reported. Its clip leaves the common set with that reason. A stage is marked complete once every unit is done or has failed twice. A complete stage is never revisited unless asked, so later stages always build on fixed inputs. The stages whose every unit is needed (`cues`, `selectors`, `assemble`, `train`, `analyze`) stop the run with exit code 1 when a unit has failed twice |
+| Redoing work | `--retry_failed <stage>`, `--redo <stage>`, `--yes` | `--retry_failed` gives a stage's failed units two new attempts, with the same code (its lock must still hold). `--redo` runs a stage again from the start, for example after a fix to its code. Either one also redoes every later stage that has started, since its inputs change. The stages redone have their ledger rows removed and their output folders moved to `<run_dir>/superseded/<time>/`. Both print what will change and ask first (`--yes` skips the question). Each reset is recorded in the ledger |
+| Guards | `scripts/run_pipeline.py`, `src/feature_extraction.py` | `--config` is required. The real backend refuses to start without a non-empty `ethics_approval` in the config. A new run refuses to start while any labeled clip has no video, unless `--allow_missing_videos` is given. The EmotiEffNet weights are downloaded once by the main process, under a temporary name, before workers start (the library would otherwise let every worker download them at once, straight to the final name) |
 | Partial runs | `--until <stage>`, `--only <stage>` | Stop after a stage, or run one stage whose inputs are complete. `scripts/extraction/run_extraction.py`, `scripts/experiments/run_study.py` and `scripts/analysis/analyze_study.py` are thin wrappers for these |
-| Exit codes | `scripts/run_pipeline.py` | 0: done, or stopped after `--until`. 1: a stage can't go on (for example, too many selectors failed); the message says why, and the finished work is kept. 2: the run can't continue (changed inputs, or a missing earlier stage). 3: stopped by the user |
+| Exit codes | `scripts/run_pipeline.py` | 0: done, or stopped after `--until`. 1: a stage can't go on (for example, a selector failed twice); the message says why and which `--retry_failed` to use, and the finished work is kept. 2: the run can't continue or start (changed inputs or code, a missing earlier stage, a refused guard). 3: stopped by the user |
 
 **Run folder** (`run_dir` in the config; local only, never committed):
 
 ```
-state.sqlite, progress.log, design.json, clips/<dataset>_<split>.csv
+state.sqlite, progress.log, design.json, control.json, live.json, clips/<dataset>_<split>.csv
 pass1/<dataset>/<split>/<clip>.npz
+cues/<dataset>/{thresholds.json, <split>_values.npz, <split>_flags.npz}
 selectors/<dataset>/{norm.npz, mil_<split>.npy, mil_<split>_clips.npz}
 selectors/<dataset>/v<i>/{fold<j>.pt, fold<j>_scores.npz, scores.npz}
 selections/<dataset>/<split>/<clip>.json
 pass2/<dataset>/<split>/<clip>.npz
-features/<dataset>/<split>/{mediapipe.npy, learned.npy, frame_index.csv, selections.json,
-                            clips.csv, common_clips.txt, exclusions.csv, outcomes.csv}
+features/<dataset>/<split>/{mediapipe.npy, learned.npy, crops48.npy, learned_occluded.npy (test),
+                            frame_index.csv, selections.json, clips.csv, common_clips.txt,
+                            exclusions.csv, outcomes.csv}
 study/predictions/<dataset>/<arm>/<condition>/<classifier>__<combination>/v<i>.csv
 study/runs.jsonl
 analysis/<dataset>/*.csv, analysis/generalization/*.csv
+superseded/<time>/...      outputs of stages redone with --redo or --retry_failed
 ```
 
 ---
 
 ## 3. Modules
 
-Files are flat modules in `src/`, imported with `src` on the path (`pytest.ini` sets it).
+Files are flat modules in `src/`, imported with `src` on the path (`pytest.ini` sets it), except the stages, which are a package, `src/stages/`, with one module per stage.
 
 ### 3.1 `src/selection.py`: the five rules (§4.4)
 
@@ -169,14 +178,17 @@ The BOCPD tests:
 ### 3.3 `src/feature_extraction.py`, `src/datasets.py`, `src/synthetic.py` (§4.2–4.3)
 
 **First pass** (`MediaPipeBackend.first_pass`):
-- `read()` on even frames and `grab()` on odd ones.
+- `read()` on the frames scanned and `grab()` on the rest.
+- A clip stored at 30 fps or less is scanned on its even frames.
+- A clip stored above 30 fps is read at 30 fps (`scan_targets`): read frame j is the stored frame shown at j/30 s, which is stored frame ⌊j · fps / 30⌋, and every second frame read is scanned. The rate is taken as an exact fraction, so 59.94 fps is 60000/1001.
+- Frame indices are always those of the stored video, so pass 2 and the selections need no mapping. A scanned frame stands for 1/15 s in every clip stored at 30 fps or more.
 - The frame hash is `blake2b` (8 bytes) of the full-resolution BGR frame, taken before resizing.
 - The longer side is resized to ≤ 640 (`cv2.resize`, default interpolation), as in the preliminary study.
 - Pose (lite), then face (`num_faces = 1`, blendshapes and transformation matrix on, default thresholds), on the same image.
 - Validity follows `is_frame_valid`, unchanged from the preliminary study: the shoulders are both visible or both not (0.5), and when both are visible, nose landmark 5 lies between them.
 
 Stored per clip (`.npz`):
-- `n_frames`, `fps`, `frame_size`;
+- `n_frames` (stored), `fps` (stored), `read_fps` (min(fps, 30)), `frame_size`;
 - per scanned frame: `scanned_idx`, `face`, `pose [S, 32]` (all NaN when no pose), `valid` and `frame_hash`;
 - for valid frames: `landmarks [n_valid, 478, 2]` (float32) and `transform [n_valid, 4, 4]`;
 - `seconds`.
@@ -188,8 +200,13 @@ Stored per clip (`.npz`):
 - **Learned arm:**
   - The crop is the pixel box of the frame's first-pass landmarks scaled to full resolution: floor of the minimum, ceil of the maximum, clipped to the image, no margin.
   - `EmotiEffLibRecognizer(engine="torch", model_name="enet_b0_8_best_vgaf").extract_features([crop])` returns 1,280 values (asserted). The library resizes the crop to 224 × 224 and normalizes with the ImageNet mean and SD.
-- Time per frame is recorded for each arm.
-- No background removal, no JPEG round trip and no images written (review fixes C2 and C3).
+- **For later checks**, while the frame is in memory:
+  - `crop48`, uint8 [m, 48, 48]: the same crop in grayscale, resized with `INTER_AREA`, for the convolutional network check (§4.6.10);
+  - for test clips only, `learned_occluded`, float32 [m, 4, 1,280]: the embedding of the crop with one region filled with gray (128): the eyes, the eyebrows, the mouth, or the rest of the face (§4.6.11). Each region is the convex hull of fixed face-mesh indices (`REGION_POLYGONS`), placed from the first-pass landmarks. "Rest" is the face oval minus the other three. The four covered crops go through EmotiEffNet in one call; the plain crop goes alone, as before, so the learned arm's values and timing don't change.
+- Time per frame is recorded for each arm, and separately for the occluded embeddings (`occluded_seconds`), which belong to no condition's cost.
+- No background removal and no JPEG round trip (review fixes C2 and C3). The only images written are the 48 × 48 grayscale crops, kept under the same restrictions as the landmarks (§4.7).
+
+**Models:** the paths in the config are relative to the repository (`model_path`). Before workers start, the main process downloads what is missing (`ensure_models`): the two MediaPipe models, and the EmotiEffNet weights to `~/.emotiefflib/`, where the library loads them with `torch.load(..., weights_only=False)`. The library fetches them from the main branch of its repository, which can change, so their SHA-256 joins the data fingerprint. The real backend refuses to start without `ethics_approval` in the config.
 
 **Adapters** (`src/datasets.py`), each returning sorted `Clip(dataset, split, clip_id, participant, level, video)` records:
 - **EngageNet:**
@@ -201,7 +218,8 @@ Stored per clip (`.npz`):
   - the clips in `DataSet/<Split>.txt` that also have a label in `Labels/<Split>Labels.csv`, matched by stem, because files are .avi or .mp4 and `TestLabels.csv` repeats the validation clips;
   - level = Engagement;
   - participant = the participant folder (`DataSet/<Split>/<participant>/<clip>/<file>`).
-- A clip whose video is missing is kept, with outcome `missing_video`.
+- A clip whose video is missing is kept, with outcome `missing_video`. A new run refuses to start with such clips unless `--allow_missing_videos` is given.
+- `subset:` (smoke tests only) keeps the first participants per split by sorted id among those with videos, and the first clips of each.
 - The adapter checks that no participant appears in two splits.
 
 **Synthetic backend** (`src/synthetic.py`, `backend: synthetic`) generates first- and second-pass outputs of the same format from each clip id, with:
@@ -214,19 +232,33 @@ It is used by the tests and `configs/synthetic.yaml`, and reads no video.
 - the feature names (1,520, no duplicates, indicators last);
 - the EngageNet and DAiSEE adapters on fake folders (including the test-label quirk and mixed extensions).
 
-Real-video behavior can only be checked after ethics approval (Section 6).
+- the face regions (disjoint, placed where the landmarks are).
 
-### 3.4 `src/stages.py`: units of each stage
+Real-video behavior is checked by the smoke run (Section 6).
+
+### 3.4 `src/stages/`: units of each stage
+
+One module per stage, each with a `run(ctx)` that registers its units and runs them. `stages/common.py` holds the context and the helper that runs one group of units, and `stages/clipsets.py` the rules for which clips go on (`usable_after_pass1`, `selected_clips`), which every stage that uses them has in its code lock.
 
 | Stage | Unit | Output | Outcome statuses |
 |---|---|---|---|
 | `pass1` | clip | `pass1/…/<clip>.npz` | `ok`, `no_valid_frame`, `missing_video`, `timeout`, `error` |
+| `cues` | values per dataset × split; thresholds and flags per dataset | `cues/<dataset>/…` | Any failure stops the stage |
 | `selectors` | `norm` per dataset; inputs per split; 25 selectors; 5 score files per dataset | `selectors/<dataset>/…` | Any failure stops the stage, since the learned conditions need every selector |
 | `select` | clip with ≥ 1 valid frame | `selections/…/<clip>.json` (video frame indices) | `ok`, `no_velocity_peak`, `no_bocpd_peak`, `no_learned_peak` (the first empty condition, in Table 4.1 order) |
 | `pass2` | clip with every selection non-empty | `pass2/…/<clip>.npz`, for the union of frames over all 16 conditions and 5 versions | `ok`, `hash_mismatch`, `timeout`, `error` |
-| `assemble` | dataset × split | `features/<dataset>/<split>/…` | |
-| `train` | dataset × arm × condition × version × combination, each training the 3 classifiers (1,280 units = 3,840 runs) | `study/predictions/…` | |
-| `analyze` | dataset, then both | `analysis/…` | |
+| `assemble` | dataset × split | `features/<dataset>/<split>/…` | Any failure stops the run |
+| `train` | dataset × arm × condition × version × combination, each training the 3 classifiers (1,280 units = 3,840 runs) | `study/predictions/…` | Any failure stops the run once the other units are done (`--retry_failed train`) |
+| `analyze` | dataset, then both | `analysis/…` | Any failure stops the run |
+
+**Cues** (`src/cues.py`, §4.6.8), from first-pass outputs only, so they don't depend on any selection. The stage runs right after pass 1, so the ledger shows the thresholds were fixed before any selector or classifier was trained. Landmarks are scaled to one unit, the image's longer side, before any distance is taken. Per valid frame:
+- gaze offset: the distance of each iris center (468, 473) from the midpoint of its eye corners (33/133, 263/362), over the eye's width, averaged over both eyes;
+- eye opening: the eyelid distance (159/145, 386/374) over the eye's width, averaged over both eyes;
+- head angle: degrees between the face's forward axis (the third column of the transformation matrix) and the line from the face to the camera (minus the translation), with the absolute cosine, so the result doesn't depend on which way the canonical axis points;
+- upper-body displacement: the mean displacement of the shoulders, elbows and wrists visible (> 0.5) both there and in the previous scanned frame, NaN without one. Keypoints the pose model can't see are its guesses, and their movement would be noise;
+- face-loss onset: valid, and next to a scanned frame without a face.
+
+Thresholds come from the training split's valid frames, per dataset: the 95th percentile for gaze, head and body, the 5th for eye opening. "Eyes nearly closed" also needs a run of consecutive valid frames below the threshold lasting at least 0.5 s: (last − first + step) / fps on stored frame indices, where step = 2 · fps / read_fps is the stored frames one scanned frame stands for (2 at 30 fps or less, about 66.7 at 1,000 fps). `eyes_below` keeps the single-frame flag for the comparison with what a viewer marks. The report of cue shares among selected frames comes next round.
 
 **Common clip set** (§4.2.3), per dataset and split: a clip is in it only if pass 1 is `ok`, every condition in every version kept at least one frame, and pass 2 is `ok`. The common set therefore covers both arms. Every clip outside it is listed in `exclusions.csv` with its first failing reason, and `clips.csv` holds, per clip:
 - level and participant;
@@ -237,10 +269,14 @@ Real-video behavior can only be checked after ethics approval (Section 6).
 
 `outcomes.csv` logs every clip's status in each stage.
 
-The `features/` store has one row per extracted frame of a common clip:
+The `features/` store has one row per extracted frame of a common clip, the same rows in every file:
 - `mediapipe.npy`: 1,486 face values from pass 2, then the 32 pose values from pass 1. NaN marks a missing value.
 - `learned.npy`: 1,280 values.
+- `crops48.npy`: uint8 [n, 48, 48].
+- `learned_occluded.npy` (test split only): float32 [n, 4, 1,280], regions in the order eyes, eyebrows, mouth, rest.
 - `frame_index.csv`: clip, frame, scan position, `pose_missing`, `face_missing`, and per-arm pass-2 seconds.
+
+Every CSV the pipeline reads back is read with `tables.read_table`, which keeps `clip_id` and `participant` as text: DAiSEE's ids are all digits, and pandas would otherwise turn them into numbers that no longer match. The synthetic DAiSEE clips have all-digit ids, so the end-to-end test covers this.
 
 ### 3.5 `src/dataset.py`: feature sets and the fill (§4.3)
 
@@ -374,28 +410,54 @@ C11 (new analysis) and C13 (environment) are superseded by Sections 3.9 and 4.
 
 ## 6. Verification and run order
 
-**Now (synthetic only):**
+**Tests** (all pass on this Windows PC as of 12 December: 102 unit tests and 8 end-to-end tests. The end-to-end tests keep a POSIX branch for macOS and Linux, which was not rerun this round):
 ```
-conda run -n thesis-engagenet python -m pytest -m "not slow"     # unit tests, about a minute
-conda run -n thesis-engagenet python -m pytest -m slow           # end-to-end, a few minutes
+conda run -n thesis-engagenet python -m pytest -m "not slow"     # unit tests, about a minute and a half
+conda run -n thesis-engagenet python -m pytest -m slow           # end-to-end, about half an hour
 ```
-The end-to-end tests:
+The unit tests also cover the code locks (`test_codelock.py`), the cues (`test_cues.py`), the face regions (`test_face_regions.py`), and pausing, freezing, stopping, the live status and the monitor with its token (`test_control_monitor.py`). The end-to-end tests:
 - run the whole pipeline on made-up clips;
-- kill it with SIGKILL at random moments, resume, and require identical results and no unit left undone. Most sessions are killed 0–4 s after finishing their first unit, so kills land inside every stage. Every fourth is killed at a random time, so kills also land during start-up and between stages;
-- check that one Ctrl+C stops cleanly;
-- check that `--status` and the progress log continue from the units already done;
-- check that a changed config refuses to continue.
+- kill it at random moments (SIGKILL of the process group, or `taskkill /T /F` on Windows), resume, and require identical results and no unit left undone. Most sessions are killed 0–4 s after finishing their first unit, so kills land inside every stage. Every fourth is killed at a random time, so kills also land during start-up and between stages;
+- check that one Ctrl+C (Ctrl+Break on Windows) stops cleanly, and that `--status` and the progress log continue from the units already done;
+- freeze and pause a run through `control.json`, and require the same results as a run that never paused;
+- run `--redo` and `--retry_failed` on a finished run, and require the same results;
+- check that a changed config, or changed code of a started stage, refuses to continue;
+- check that missing videos, and `--allow_dirty` on a config that isn't a test config, refuse to start.
 
-**After ethics approval, in this order:**
-1. Pin `environment.yml` to the versions on the computer that will run the study, and commit.
-2. **Landmark check (§4.3):** 100 random selected frames per split and dataset, overlaid and rated by eye. It needs only pass 1 and selection: `--until select`. It is not yet scripted (next round).
-3. The full run: `python scripts/run_pipeline.py --config configs/study.yaml`. `--until assemble` finishes extraction first, if wanted.
-4. Log the run in `docs/experiments.md`.
+**Smoke run on real clips** (`configs/smoke.yaml`, then `scripts/smoke_check.py`): the real backend on 17 participants per dataset, 4 clips each, with a shrunk training grid. The check requires no hash mismatch or error, the expected array shapes and values, and identical arrays when three clips' first pass and one test clip's second pass are run again. It reports, without a pass mark, the agreement of `cp5` and `cp7` with the preliminary study's frames on single-run clips (the MediaPipe version differs), the cost per clip and frame, peak memory, and a projection for the full run.
+
+**Smoke result (12 December, on this PC, 6 workers with 2 threads each, with clips stored above 30 fps read at 30 fps):** 133 clips (68 EngageNet, 65 DAiSEE) went through every stage in 11 minutes with no failure. One clip had no `k`-BOCPD peak and was excluded at selection. The 12 clips stored at 1,000 fps each scanned 150 frames, 1/15 s apart. Every check passed:
+- no hash mismatch or error;
+- the expected array shapes and values;
+- identical arrays when three clips' first pass and one test clip's second pass were run again with the workers' thread count. (With another thread count, EmotiEffNet's embeddings differ in the sixth decimal place, so `threads_per_worker` stays in the config hash.)
+
+On the 44 single-run EngageNet clips stored at 30 fps or less, `cp5` chose the same frames as the preliminary study in all 44 and `cp7` in 43 (mean Jaccard 0.994). The 4 single-run clips read at 30 fps were left out, since their frames differ by design.
+
+Costs:
+- **Pass 1:** 6.1 s per 300-frame clip (median), and 12.5 s for a clip stored at 1,000 fps, which is still decoded in full.
+- **Pass 2:** per frame, 0.018 s for MediaPipe, 0.087 s for EmotiEffNet and 0.087 s for the occluded embeddings (test clips only), with about 71 frames per clip.
+- **Memory:** extraction workers peaked at 0.93 GB each, and the main process at 0.34 GB.
+
+At these rates the full extraction (19,777 clips) takes about 14 hours with 6 workers: about 6 for pass 1 and 8 for pass 2. It may take somewhat less with the 8 workers in `study.yaml`. The first smoke run, which still read every second stored frame, needed 233 s per 1,000-fps clip.
+
+**Before the main run, in this order:**
+1. Fill in `ethics_approval` in `configs/study.yaml`, and finish downloading the EngageNet training videos (2,844 of the 7,879 labeled training clips have a video on disk, 11 December).
+2. Approve the §4.3 sentence on clips read at 30 fps (§7, item 17).
+3. Worker counts. They are set in `configs/study.yaml`: `workers: 8`, `train_workers: 6`, `threads_per_worker: 2`.
+   - The full-size training check (`scripts/resource_check.py`, 12 December) used EngageNet's clip counts with `cp7` and `concat`, the widest input.
+   - Peak memory per training unit: 4.0 GB on the MediaPipe arm and 3.1 GB on the learned arm.
+   - Time on the MediaPipe arm: MLP 15 s, SVM 1,265 s (single-threaded) and random forest 41 s. On the learned arm: 12 s, 286 s and 35 s.
+   - Six training workers therefore need up to about 24 GB of the 32 GB.
+   - With 1,280 training units, training takes at most about two days, since the check measured the widest units. The selectors were not measured at full size.
+   - `workers` and `train_workers` can be changed between sessions. `threads_per_worker` can't, since it is in the config hash.
+4. **Landmark check (§4.3):** 100 random selected frames per split and dataset, overlaid and rated by eye. It needs only pass 1 and selection: `--until select`. It is not yet scripted (next round).
+5. The full run: `python scripts/run_pipeline.py --config configs/study.yaml`, watched with `python scripts/monitor.py --config configs/study.yaml`. `--until assemble` finishes extraction first, if wanted.
+6. Log the run in `docs/experiments.md`.
 
 **Storage:**
 - Pass 1 keeps each valid frame's 2-D landmarks, about 0.6 MB per clip, so about 12 GB for both datasets.
 - Selector inputs take about 2 bytes × 988 per valid frame.
-- Pass 2 keeps up to about 70 frames per clip (the union over 16 conditions and 5 versions). Plan about 30 GB free.
+- Pass 2 keeps up to about 70 frames per clip (the union over 16 conditions and 5 versions), with a 2.3 KB crop per frame and, for test clips, 20 KB of occluded embeddings per frame. Plan about 40 GB free.
 
 ---
 
@@ -418,8 +480,10 @@ These are choices Chapter 4 doesn't fix. Each is a protocol decision, so it shou
 | 11 | Equivalence bounds | The 90% CI must lie within [−2, +2], bounds included | Fine as is |
 | 12 | Learned > random | Table 4.5 has no row for it; reported as "no planned interpretation" | Consider adding a row |
 | 13 | Failed clips | A clip that errors or times out is retried once, then leaves the common set with that reason | Fine as is |
-| 14 | DAiSEE participant and frame rate | Participant = participant folder. The frame rate is read from each file and recorded; nothing depends on it | Fine as is |
+| 14 | DAiSEE participant and frame rate | Participant = participant folder. The frame rate is read from each file and recorded. Only the half-second rule for nearly closed eyes depends on it (30 fps is assumed where a file gives none, and counted) | Fine as is |
 | 15 | Full-budget subset re-test | The subset differs by budget, so Holm is applied within family × arm × version among that budget's comparisons. Intervals use the same participant resamples, restricted to the subset's clips | Could state this |
+| 16 | Cue measures (§4.6.8) | Distances in units of the image's longer side. Gaze: iris centers 468/473 against the eye-corner midpoints. Head: angle to the face-to-camera line. Body: only keypoints visible (> 0.5) in both frames. A half-second run is (last − first + 2) / fps | Could add "of the keypoints visible in both frames" |
+| 17 | Clips stored at high frame rates | Of the 6,253 EngageNet videos on disk, 539 are stored at 1,000 fps and 99 at 250 fps, so a 10-s clip has 10,000 or 2,500 frames. In the 1,000-fps clips the picture changes about every 32 frames, so they hold about 30 fps of video padded with near-copies. Read at the stored rate, as the preliminary study did, seven scanned frames would span 14 ms instead of about half a second. **Decided 12 December:** a clip stored above 30 fps is read at 30 fps, taking the frame shown at each 1/30 s (§3, first pass). Clips stored at 8–20 fps (486 on disk) are read frame by frame, so their scanned frames span more time. DAiSEE is 30 fps throughout | One sentence in §4.3, drafted 12 December |
 
 ---
 
@@ -429,4 +493,4 @@ These are choices Chapter 4 doesn't fix. Each is a protocol decision, so it shou
 - No test label reaches training or selection, and validation alone chooses the best configuration and stops the MLP.
 - Seeds and versions are paired correctly, and a stopped-and-continued run gives identical output.
 - Edge cases: n = 0, n ≤ k, m = 1, runs shorter than 14, and garbage past `lengths`.
-- No images on disk, no clip read before ethics approval, and nothing under `data/` or `artifacts/` committed.
+- No images on disk except the 48 × 48 crops, no real clip read without `ethics_approval` in the config, and nothing under `data/` or `artifacts/` committed.

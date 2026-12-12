@@ -16,11 +16,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
-import pandas as pd
 
 from datasets import LABEL_MAP, POSITIVE_LEVEL, SNP_LABEL  # noqa: F401 - re-exported
 from feature_extraction import LEARNED_DIM, MEDIAPIPE_DIM, RAW_DIM
 from selection import CONDITION_BY_ID, selection_list
+from tables import read_table
 
 ARMS = ("mediapipe", "learned")
 ARM_DIM = {"mediapipe": MEDIAPIPE_DIM, "learned": LEARNED_DIM}
@@ -55,11 +55,11 @@ class SplitStore:
 
     def __init__(self, directory):
         self.directory = Path(directory)
-        self.index = pd.read_csv(self.directory / "frame_index.csv")
+        self.index = read_table(self.directory / "frame_index.csv")
         self.row = {(c, int(f)): i for i, (c, f) in
                     enumerate(zip(self.index["clip_id"], self.index["frame_idx"]))}
         self.selections = json.loads((self.directory / "selections.json").read_text())
-        self.clips = pd.read_csv(self.directory / "clips.csv").set_index("clip_id")
+        self.clips = read_table(self.directory / "clips.csv").set_index("clip_id")
         self.common = [c for c in (self.directory / "common_clips.txt").read_text().splitlines() if c]
         self._arrays = {}
 

@@ -8,8 +8,14 @@
 run_dir: artifacts/runs/main        # everything the run writes; local only, never committed
 backend: mediapipe                  # "synthetic" only for tests (configs/synthetic.yaml)
 
-workers: 8                          # extraction worker processes
-train_workers: 4                    # selector and classifier training processes
+# The run refuses to read any real clip while this is empty. Fill in the committee,
+# protocol number and date of the approval; the value is recorded in the run's manifest.
+ethics_approval: ""
+
+workers: 8                          # extraction worker processes (about 1.1 GB each, smoke run)
+train_workers: 6                    # selector and classifier training processes (up to about
+                                    # 4 GB each at EngageNet's size, resource check, 12 Dec).
+                                    # Lower to 5 if the PC is used for other work during training
 threads_per_worker: 2               # BLAS / torch threads per process (fixed, for identical results)
 clip_timeout_seconds: 600           # a clip that takes longer is stopped and retried once
 
@@ -30,7 +36,7 @@ datasets:
       test: data/labels/test_engagement_labels.csv
   daisee:
     adapter: daisee
-    root: data/DAiSEE                               # contains DataSet/ and Labels/
+    root: C:/Users/PC/Desktop/dlsu-thesis/Datasets/DAiSEE   # contains DataSet/ and Labels/
 
 analysis:
   allow_incomplete: false           # refuse to analyze unless all 3,840 runs have predictions

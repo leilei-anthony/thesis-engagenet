@@ -147,19 +147,27 @@ def daisee_clips(name, cfg, repo_root, split):
 
 def synthetic_clips(name, cfg, repo_root, split):  # noqa: ARG001
     """Made-up clips: ``participants`` per split, ``clips_per_participant`` each. Each
-    participant has their own share of Highly-Engaged clips."""
+    participant has their own share of Highly-Engaged clips.
+
+    ``id_style: daisee`` gives DAiSEE-like ids made only of digits: a 6-digit
+    participant id starting with 0 and a 10-digit clip id that begins with it. Any
+    code that reads them back as numbers then loses the leading 0 and fails loudly."""
     n_participants = int(cfg.get("participants", {}).get(split, 6))
     per_participant = int(cfg.get("clips_per_participant", 6))
+    numeric = cfg.get("id_style") == "daisee"
     seed = int(hashlib.sha256(f"{name}/{split}".encode()).hexdigest()[:8], 16)
     rng = np.random.default_rng(seed)
     clips = []
     for p in range(n_participants):
-        participant = f"{split[:2]}{p:03d}"
+        if numeric:
+            participant = f"0{SPLITS.index(split) + 1}{p:04d}"
+        else:
+            participant = f"{split[:2]}{p:03d}"
         p_positive = rng.uniform(0.25, 0.75)
         for c in range(per_participant):
             positive = rng.random() < p_positive
             level = 3 if positive else int(rng.integers(0, 3))
-            clip_id = f"syn_{name}_{participant}_{c:03d}"
+            clip_id = f"{participant}{c:04d}" if numeric else f"syn_{name}_{participant}_{c:03d}"
             missing = rng.random() < float(cfg.get("missing_video_rate", 0.0))
             clips.append(Clip(name, split, clip_id, participant, level,
                               None if missing else f"synthetic://{clip_id}"))
@@ -169,11 +177,26 @@ def synthetic_clips(name, cfg, repo_root, split):  # noqa: ARG001
 ADAPTERS = {"engagenet": engagenet_clips, "daisee": daisee_clips, "synthetic": synthetic_clips}
 
 
+def take_subset(clips, subset, split):
+    """For smoke tests only: the first ``subset["participants"][split]`` participants by
+    sorted id among those with at least one video, and the first
+    ``subset["clips_per_participant"]`` clips with a video of each, by sorted id."""
+    with_video = sorted((c for c in clips if c.video is not None), key=lambda c: c.clip_id)
+    chosen = sorted({c.participant for c in with_video})[: int(subset["participants"][split])]
+    per = int(subset.get("clips_per_participant", len(with_video)))
+    out = []
+    for participant in chosen:
+        out += [c for c in with_video if c.participant == participant][:per]
+    return out
+
+
 def list_clips(name, cfg, repo_root, split):
     clips = ADAPTERS[cfg["adapter"]](name, cfg, repo_root, split)
     ids = [c.clip_id for c in clips]
     if len(set(ids)) != len(ids):
         raise ValueError(f"{name} {split}: duplicate clip ids")
+    if cfg.get("subset"):
+        clips = take_subset(clips, cfg["subset"], split)
     return sorted(clips, key=lambda c: c.clip_id)
 
 

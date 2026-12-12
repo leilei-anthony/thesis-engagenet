@@ -22,6 +22,7 @@ import random
 import numpy as np
 import torch
 from imblearn.over_sampling import SMOTE
+from joblib import parallel_config
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVC
@@ -140,11 +141,15 @@ def train_sklearn(kind, data, seed, threads=1):
         def predict(x_eval):
             return model.predict(x_eval).astype(np.int64), model.decision_function(x_eval)
     elif kind == "rf":
+        # Threads, not processes: inside a pipeline worker joblib refuses to start processes
+        # and would fall back to one thread. The trees are the same for any thread count.
         model = RandomForestClassifier(n_estimators=RF_TREES, random_state=seed, n_jobs=threads)
-        model.fit(data["x_train"], data["y_train"])
+        with parallel_config(backend="threading", n_jobs=threads):
+            model.fit(data["x_train"], data["y_train"])
 
         def predict(x_eval):
-            return model.predict(x_eval).astype(np.int64), model.predict_proba(x_eval)[:, 1]
+            with parallel_config(backend="threading", n_jobs=threads):
+                return model.predict(x_eval).astype(np.int64), model.predict_proba(x_eval)[:, 1]
     else:
         raise ValueError(kind)
     return predict, {}

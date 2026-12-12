@@ -1,10 +1,10 @@
-"""Runs the extraction stages only (pass1, selectors, select, pass2, assemble).
+"""Runs the extraction stages only (pass1, cues, selectors, select, pass2, assemble).
 
     python scripts/extraction/run_extraction.py --config configs/study.yaml
 
 The same as ``scripts/run_pipeline.py --until assemble``: it shares the run folder, the
 ledger and the stop-and-continue behavior, so the full pipeline can later continue from
-where this stopped. Other options (--status, --allow_dirty, --no_progress) pass through.
+where this stopped. Other options (--status, --retry_failed, --redo, --no_progress) pass through.
 """
 
 import sys

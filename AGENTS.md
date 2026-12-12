@@ -14,7 +14,7 @@ Welcome to the `thesis-engagenet` workspace! This file contains development guid
 2. **Selection conditions and data**:
    - The 16 selection conditions are `selection.CONDITIONS` (`sme3`, `pos3/5/7`, `rand3/5/7`, `cp3/5/7`, `bocpd3/5/7`, `learned3/5/7`). Feature sets are loaded with `dataset.load_feature_set`; the dataset adapters (EngageNet, DAiSEE) are in `src/datasets.py`.
    - Do not hardcode paths. Paths come from the config (`configs/study.yaml`); design settings are constants fixed by Chapter 4.
-   - **Ethics gate:** no clip may be processed before ethics approval. Test with `configs/synthetic.yaml` only.
+   - **Ethics:** the study is approved (11 December 2026). Real clips are read only through a config with `ethics_approval:` set. Test code changes with `configs/synthetic.yaml`, and the real pipeline with `configs/smoke.yaml`. Never publish or commit frames, landmark overlays or the 48 × 48 crops.
 
 3. **Label Handling**:
    - Correctly map the labels:

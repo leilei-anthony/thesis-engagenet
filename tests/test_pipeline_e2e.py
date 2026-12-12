@@ -1,13 +1,21 @@
 """End-to-end runs of scripts/run_pipeline.py on made-up clips (no video is read).
 
 * The whole pipeline runs from one command.
-* Killed hard (SIGKILL to the whole process group, like a power cut) at random moments
-  and continued each time, it ends with exactly the same results as an uninterrupted
-  run, and every unit is done once.
+* Killed hard (the whole process tree at once, like a power cut) at random moments and
+  continued each time, it ends with exactly the same results as an uninterrupted run,
+  and every unit is done once.
 * One Ctrl+C stops it cleanly and says how to continue.
-* A changed config makes it refuse to continue.
+* Paused, frozen and resumed through control.json, it gives the same results.
+* --redo and --retry_failed run work again and give the same results.
+* A changed config, or changed code of a started stage, makes it refuse to continue.
+* It refuses to start with missing videos, or with --allow_dirty on a config that is not
+  a test config.
 
-These tests take a few minutes: run them with ``pytest -m slow``.
+The DAiSEE half uses ids made only of digits, as DAiSEE's are, so the pipeline must keep
+ids as text when it reads its own files back.
+
+These tests take a few minutes: run them with ``pytest -m slow``. They run on Windows
+and on macOS or Linux.
 """
 
 import json
@@ -25,11 +33,13 @@ import yaml
 
 REPO = Path(__file__).resolve().parents[1]
 SCRIPT = REPO / "scripts" / "run_pipeline.py"
+WINDOWS = os.name == "nt"
 
-pytestmark = [pytest.mark.slow, pytest.mark.skipif(os.name == "nt", reason="uses process groups")]
+pytestmark = [pytest.mark.slow]
 
 SMALL = {
     "backend": "synthetic",
+    "test_run": True,
     "workers": 2,
     "train_workers": 2,
     "threads_per_worker": 1,
@@ -39,7 +49,7 @@ SMALL = {
         "engagenet": {"adapter": "synthetic", "participants": {"train": 6, "validation": 3, "test": 4},
                       "clips_per_participant": 5, "missing_video_rate": 0.03},
         "daisee": {"adapter": "synthetic", "participants": {"train": 6, "validation": 3, "test": 4},
-                   "clips_per_participant": 5},
+                   "clips_per_participant": 5, "id_style": "daisee"},
     },
     # A smaller training grid keeps the test short; the full grid is checked by --dry_run.
     "study": {"conditions": ["sme3", "pos3", "rand3", "cp3", "bocpd3", "learned3"],
@@ -59,23 +69,64 @@ def write_config(tmp_path, name, **overrides):
 
 def run(config, *extra, timeout=1800):
     return subprocess.run([sys.executable, str(SCRIPT), "--config", str(config), "--allow_dirty",
-                           "--no_progress", *extra], capture_output=True, text=True, timeout=timeout,
+                           "--allow_missing_videos", "--no_progress", *extra], capture_output=True, text=True, timeout=timeout,
                           cwd=REPO)
 
 
-def start(config):
+def start(config, *extra):
+    """Starts the pipeline in its own process group, so it can be killed or interrupted
+    as a whole, workers included."""
+    group = ({"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if WINDOWS
+             else {"start_new_session": True})
     return subprocess.Popen([sys.executable, str(SCRIPT), "--config", str(config), "--allow_dirty",
-                             "--no_progress"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                            text=True, cwd=REPO, start_new_session=True)
+                             "--allow_missing_videos", "--no_progress", *extra], stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, text=True, cwd=REPO, **group)
+
+
+def hard_kill(proc):
+    """Kills the pipeline and all its workers at once, like a power cut."""
+    if WINDOWS:
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True)
+    else:
+        os.killpg(proc.pid, signal.SIGKILL)
+    proc.wait()
+    time.sleep(0.5 if WINDOWS else 0)   # let Windows release the killed workers' files
+
+
+def units_done(run_dir, stage):
+    """Units of ``stage`` done so far, read from the ledger without locking it."""
+    db = Path(run_dir) / "state.sqlite"
+    if not db.exists():
+        return 0
+    try:
+        con = sqlite3.connect(f"file:{db.as_posix()}?mode=ro", uri=True, timeout=5)
+        try:
+            return con.execute("SELECT COUNT(*) FROM units WHERE stage = ? AND status = 'done'",
+                               (stage,)).fetchone()[0]
+        finally:
+            con.close()
+    except sqlite3.OperationalError:     # the ledger is being created
+        return 0
+
+
+def interrupt(proc):
+    """One Ctrl+C. On Windows a separate process group can only receive Ctrl+Break, which
+    the pipeline treats the same way."""
+    if WINDOWS:
+        proc.send_signal(signal.CTRL_BREAK_EVENT)
+    else:
+        os.killpg(proc.pid, signal.SIGINT)
 
 
 def results(run_dir):
-    """Every result file, with content, except logs, the ledger and measured times."""
+    """Every result file, with content, except logs, the ledger, the live status, the
+    pause control and measured times."""
     run_dir = Path(run_dir)
     out = {}
     for path in sorted(run_dir.rglob("*")):
         rel = path.relative_to(run_dir).as_posix()
-        if not path.is_file() or rel.startswith(("state.sqlite", "progress.log")) or ".tmp-" in rel:
+        if (not path.is_file() or ".tmp-" in rel
+                or rel.startswith(("state.sqlite", "progress.log", "live.json", "control.json", "superseded/"))):
             continue
         if rel.endswith(".npz"):
             # Compared by content: zip entries carry the time they were written.
@@ -163,8 +214,7 @@ def test_killed_repeatedly_gives_identical_results(reference, tmp_path):
         try:
             proc.wait(timeout=wait)
         except subprocess.TimeoutExpired:
-            os.killpg(proc.pid, signal.SIGKILL)
-            proc.wait()
+            hard_kill(proc)
             proc.stdout.close()
             kills += 1
             continue
@@ -192,12 +242,12 @@ def test_ctrl_c_stops_cleanly_and_status_counts_continue(tmp_path):
     proc = start(config)
     log = tmp_path / "interrupted" / "progress.log"
     deadline = time.time() + 600
-    while time.time() < deadline:
-        if log.exists() and "train: start" in log.read_text():
-            break
+    # Wait until the train stage has finished a unit (240 units, so most remain). A fixed
+    # wait after the stage starts isn't enough: on Windows the workers take longer than
+    # that to load torch, and no unit would have started yet.
+    while time.time() < deadline and units_done(tmp_path / "interrupted", "train") == 0:
         time.sleep(0.5)
-    time.sleep(3)
-    os.killpg(proc.pid, signal.SIGINT)
+    interrupt(proc)
     output, _ = proc.communicate(timeout=600)
     assert proc.returncode == 3, output
     assert "Run the same command again" in output
@@ -216,8 +266,8 @@ def test_changed_config_refuses_to_continue(tmp_path):
     config = write_config(tmp_path, "changed")
     proc = start(config)
     time.sleep(6)
-    os.killpg(proc.pid, signal.SIGKILL)
-    proc.wait()
+    hard_kill(proc)
+    proc.stdout.close()
     changed = write_config(tmp_path, "changed", threads_per_worker=2)
     result = run(changed)
     assert result.returncode == 2
@@ -231,3 +281,91 @@ def test_changed_config_refuses_to_continue(tmp_path):
     result = run(moved, "--until", "pass1")
     assert result.returncode == 0, result.stdout + result.stderr
     assert "Continuing the run" in result.stdout
+
+
+def assert_same_results(expected_dir, got_dir):
+    expected, got = results(expected_dir), results(got_dir)
+    assert sorted(got) == sorted(expected)
+    different = [k for k in expected if got[k] != expected[k]]
+    assert not different, different[:10]
+
+
+def test_paused_and_frozen_run_gives_identical_results(reference, tmp_path):
+    from control import write_control
+
+    config = write_config(tmp_path, "paused")
+    run_dir = tmp_path / "paused"
+    proc = start(config)
+    try:
+        log = run_dir / "progress.log"
+        deadline = time.time() + 600
+        for state, wait_for in (("freeze", " pass1: start"), ("pause", " pass2: start")):
+            while not (log.exists() and wait_for in log.read_text()):
+                assert time.time() < deadline and proc.poll() is None, "the run did not get there"
+                time.sleep(0.2)
+            write_control(run_dir, state, "test")
+            time.sleep(4)
+            live = json.loads((run_dir / "live.json").read_text())
+            assert live["state"] in (("frozen",) if state == "freeze" else ("paused", "pausing"))
+            write_control(run_dir, "run", "test")
+        output, _ = proc.communicate(timeout=1800)
+    finally:
+        if proc.poll() is None:
+            hard_kill(proc)
+    assert proc.returncode == 0, output
+    text = (run_dir / "progress.log").read_text()
+    # Frozen inside a stage, or between two stages, before any worker started.
+    assert "frozen: workers suspended" in text or "paused (freeze)" in text
+    assert "paused (pause)" in text
+    assert json.loads((run_dir / "live.json").read_text())["state"] == "finished"
+    assert_same_results(reference, run_dir)
+
+
+def test_redo_and_retry_failed_give_identical_results(reference, tmp_path):
+    import shutil
+
+    shutil.copytree(reference, tmp_path / "again")
+    config = write_config(tmp_path, "again")
+    redo = run(config, "--redo", "analyze", "--yes")
+    assert redo.returncode == 0, redo.stdout + redo.stderr
+    assert "analyze: all 3 units will run again" in redo.stdout
+    assert (tmp_path / "again" / "superseded").exists()
+    retry = run(config, "--retry_failed", "train", "--yes")
+    assert retry.returncode == 0, retry.stdout + retry.stderr
+    # train has no failed unit, so only the stage after it runs again.
+    assert "analyze: all 3 units will run again" in retry.stdout
+    assert "failed units will run again" not in retry.stdout
+    assert_same_results(reference, tmp_path / "again")
+    # Without --yes and without a terminal, nothing changes.
+    asked = run(config, "--redo", "analyze")
+    assert asked.returncode == 2 and "Add --yes" in asked.stderr
+
+
+def test_changed_code_of_a_started_stage_refuses_to_continue(reference, tmp_path):
+    import shutil
+
+    shutil.copytree(reference, tmp_path / "edited")
+    config = write_config(tmp_path, "edited")
+    db = sqlite3.connect(tmp_path / "edited" / "state.sqlite")
+    locks = json.loads(db.execute("SELECT value FROM meta WHERE name = 'code_locks'").fetchone()[0])
+    assert set(locks) == {"pass1", "cues", "selectors", "select", "pass2", "assemble", "train", "analyze"}
+    locks["select"]["files"]["selection.py"] = "0" * 40          # as if selection.py had changed
+    db.execute("UPDATE meta SET value = ? WHERE name = 'code_locks'", (json.dumps(locks),))
+    db.commit()
+    db.close()
+    result = run(config)
+    assert result.returncode == 2
+    assert "select: selection.py" in result.stderr and "--redo" in result.stderr
+    # Redoing that stage (and everything after it) is allowed.
+    redo = run(config, "--redo", "select", "--yes", "--until", "select")
+    assert redo.returncode == 0, redo.stdout + redo.stderr
+
+
+def test_refuses_missing_videos_and_dirty_code_outside_tests(tmp_path):
+    config = write_config(tmp_path, "guards")
+    plain = subprocess.run([sys.executable, str(SCRIPT), "--config", str(config), "--allow_dirty",
+                            "--no_progress"], capture_output=True, text=True, timeout=600, cwd=REPO)
+    assert plain.returncode == 2 and "have no video" in plain.stderr
+    real = write_config(tmp_path, "real", test_run=False)
+    dirty = run(real)
+    assert dirty.returncode == 2 and "only for test configs" in dirty.stderr

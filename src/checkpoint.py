@@ -8,9 +8,10 @@ Three pieces make a run safe to interrupt at any moment (Ctrl+C, shutdown, power
 * Atomic writes: every output is written to a temporary file in the same folder,
   flushed to disk, then renamed into place. A file therefore exists complete or not
   at all, and a unit is marked done only after its file is in place.
-* ``Manifest``: the code version, config, library versions and data fingerprint
-  recorded when the run starts. A resume refuses to continue if any of them changed,
-  so every result of one run comes from the same code and data.
+* ``Manifest``: the config, library versions and data fingerprint recorded when the
+  run starts, and the commit of every session. A resume refuses to continue if the
+  config, libraries or data changed. The code is locked per stage (``codelock.py``), so
+  that a fix to a later stage doesn't force earlier stages to be redone.
 """
 
 import hashlib
@@ -28,9 +29,10 @@ import numpy as np
 
 TMP_MARK = ".tmp-"
 
-# Paths whose content can change results. Edits elsewhere (the manuscript, notes)
-# don't block a resume.
-CODE_PATHS = ("src", "scripts", "configs", "environment.yml")
+# Paths that must have no uncommitted edits when a real run starts or continues, so every
+# result traces to a commit (the config file in use is added to these). Edits elsewhere
+# (the manuscript, notes, other configs) don't matter.
+CODE_PATHS = ("src", "scripts", "environment.yml")
 
 
 # --------------------------------------------------------------------------------------
@@ -91,33 +93,59 @@ def atomic_save_torch(path, obj):
     atomic_write_bytes(path, buffer.getvalue())
 
 
-class AtomicNpy:
-    """Writes a large .npy file through a memory map of a temporary file, then renames
-    it into place, so the array never has to fit in memory twice.
+class AtomicNpyWriter:
+    """Writes a large .npy file block by block, in row order, to a temporary file, then
+    renames it into place. Only one block is in memory at a time.
 
-        with AtomicNpy(path, shape, dtype) as array:
-            array[...] = ...
+        with AtomicNpyWriter(path, (n_rows, n_cols), dtype) as out:
+            for block in blocks:          # in row order
+                out.append(block)
+
+    The file is written through an ordinary file handle, never a memory map: Windows
+    can't rename a file while a memory map of it is open, and a caller could keep one
+    alive by accident. A writer that ends with fewer or more rows than ``shape`` says
+    raises, and leaves nothing behind.
     """
 
     def __init__(self, path, shape, dtype):
         self.path = Path(path)
-        self.shape, self.dtype = tuple(shape), np.dtype(dtype)
+        self.shape, self.dtype = tuple(int(s) for s in shape), np.dtype(dtype)
         self.tmp = _tmp_path(self.path)
-        self.array = None
+        self.rows = 0
+        self._file = None
 
     def __enter__(self):
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.array = np.lib.format.open_memmap(self.tmp, mode="w+", dtype=self.dtype, shape=self.shape)
-        return self.array
+        self._file = open(self.tmp, "wb")
+        header = {"descr": np.lib.format.dtype_to_descr(self.dtype), "fortran_order": False,
+                  "shape": self.shape}
+        np.lib.format.write_array_header_2_0(self._file, header)
+        return self
+
+    def append(self, block):
+        block = np.ascontiguousarray(block, dtype=self.dtype)
+        if block.ndim == 0 or block.shape[1:] != self.shape[1:]:
+            raise ValueError(f"{self.path.name}: block of shape {block.shape}, rows must be {self.shape[1:]}")
+        if self.rows + len(block) > self.shape[0]:
+            raise ValueError(f"{self.path.name}: more than {self.shape[0]} rows")
+        self._file.write(block.tobytes())
+        self.rows += len(block)
 
     def __exit__(self, exc_type, exc, tb):
-        self.array.flush()
-        del self.array
+        try:
+            if exc_type is None and self.rows != self.shape[0]:
+                raise ValueError(f"{self.path.name}: {self.rows} rows written, {self.shape[0]} expected")
+            if exc_type is None:
+                self._file.flush()
+                os.fsync(self._file.fileno())
+        except BaseException:
+            self._file.close()
+            self.tmp.unlink(missing_ok=True)
+            raise
+        self._file.close()
         if exc_type is not None:
             self.tmp.unlink(missing_ok=True)
             return False
-        with open(self.tmp, "rb+") as f:
-            os.fsync(f.fileno())
         os.replace(self.tmp, self.path)
         _fsync_dir(self.path.parent)
         return False
@@ -264,6 +292,20 @@ class Ledger:
              json.dumps(info, default=_json_default) if info is not None else None, stage, key),
         )
 
+    def reset_failed(self, stage):
+        """Failed units are pending again, with both attempts given back. Returns how many."""
+        cursor = self.db.execute(
+            "UPDATE units SET status = ?, attempts = 0, started = NULL, message = NULL "
+            "WHERE stage = ? AND status = ?",
+            (PENDING, stage, FAILED),
+        )
+        return cursor.rowcount
+
+    def delete_stage(self, stage):
+        """Forgets every unit of a stage, so it runs again from the start. Returns how many."""
+        cursor = self.db.execute("DELETE FROM units WHERE stage = ?", (stage,))
+        return cursor.rowcount
+
     def release(self, stage, key):
         """A unit abandoned by a graceful stop goes back to pending without using an attempt."""
         self.db.execute(
@@ -353,16 +395,14 @@ def _git(repo_root, *args):
     return result.stdout.strip() if result.returncode == 0 else None
 
 
-def code_state(repo_root):
-    """The committed tree of every path that can change results, and whether it has
-    uncommitted edits."""
-    trees = {}
-    for rel in CODE_PATHS:
-        trees[rel] = _git(repo_root, "rev-parse", f"HEAD:{rel}")
-    dirty = _git(repo_root, "status", "--porcelain", "--", *CODE_PATHS)
+def code_state(repo_root, config_path=None):
+    """The commit, and whether the code or the config in use has uncommitted edits."""
+    paths = list(CODE_PATHS)
+    if config_path is not None:
+        paths.append(str(Path(config_path).resolve()))
+    dirty = _git(repo_root, "status", "--porcelain", "--", *paths)
     return {
         "commit": _git(repo_root, "rev-parse", "HEAD"),
-        "trees": trees,
         "dirty": bool(dirty),
         "dirty_files": dirty.splitlines() if dirty else [],
     }
@@ -412,21 +452,20 @@ def config_sha256(config):
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-def build_manifest(config, repo_root, data_fingerprint):
+def build_manifest(config, repo_root, data_fingerprint, config_path=None):
     return {
-        "code": code_state(repo_root),
+        "code": code_state(repo_root, config_path),
         "config_sha256": config_sha256(config),
+        "ethics_approval": config.get("ethics_approval"),
         "libraries": library_versions(),
         "data": data_fingerprint,
     }
 
 
 def compare_manifests(old, new):
-    """Lists what differs between the manifest of the run and the current state."""
+    """Lists what differs between the manifest of the run and the current state. The
+    code is compared per stage, by ``codelock``."""
     differences = []
-    if old["code"]["trees"] != new["code"]["trees"]:
-        changed = [k for k in old["code"]["trees"] if old["code"]["trees"][k] != new["code"]["trees"].get(k)]
-        differences.append(f"committed code changed in: {', '.join(changed)}")
     if new["code"]["dirty"]:
         differences.append(
             "uncommitted edits in: " + ", ".join(f.strip() for f in new["code"]["dirty_files"][:10])
@@ -454,6 +493,7 @@ def check_or_record_manifest(ledger, manifest, allow_dirty=False):
     if old is None:
         ledger.set_meta("manifest", manifest)
         ledger.set_meta("started", time.time())
+        record_session(ledger, manifest)
         return False
     new = dict(manifest)
     if allow_dirty:
@@ -462,8 +502,18 @@ def check_or_record_manifest(ledger, manifest, allow_dirty=False):
     differences = compare_manifests(old, new)
     if differences:
         raise ManifestMismatch(
-            "This run was started with different code, config, libraries or data, so it "
+            "This run was started with a different config, libraries or data, so it "
             "can't be continued:\n  - " + "\n  - ".join(differences)
             + "\nRestore the original state, or start a new run in a new run_dir."
         )
+    record_session(ledger, manifest)
     return True
+
+
+def record_session(ledger, manifest):
+    """Appends this session's start time and commit, so every result can be traced to
+    the code that produced it."""
+    sessions = ledger.get_meta("sessions", [])
+    sessions.append({"started": time.time(), "commit": manifest["code"]["commit"],
+                     "dirty": manifest["code"]["dirty"]})
+    ledger.set_meta("sessions", sessions)

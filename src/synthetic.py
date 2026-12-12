@@ -13,7 +13,9 @@ import zlib
 
 import numpy as np
 
-from feature_extraction import FACE_DIM, LEARNED_DIM, N_LANDMARKS, POSE_DIM, SCAN_STEP
+from feature_extraction import (
+    CROP_SIZE, FACE_DIM, LEARNED_DIM, N_LANDMARKS, OCCLUSION_REGIONS, POSE_DIM, SCAN_STEP,
+)
 
 _BASIS = np.random.default_rng(12345)
 FACE_TEMPLATE = _BASIS.uniform(0.35, 0.65, size=(N_LANDMARKS, 2))
@@ -22,6 +24,10 @@ CUE_DIRECTION -= CUE_DIRECTION.mean(axis=0)
 CUE_DIRECTION /= np.linalg.norm(CUE_DIRECTION)
 BLEND_CUE = _BASIS.uniform(0.2, 0.8, size=52)
 LEARNED_PROJECTION = _BASIS.normal(size=(64, LEARNED_DIM)) / 8
+# What each grayed-out region hides from the made-up network: some of its 64 inputs.
+REGION_MASKS = np.ones((len(OCCLUSION_REGIONS), 64))
+for _r, _hidden in enumerate((slice(9, 23), slice(1, 6), slice(23, 52), slice(52, 64))):
+    REGION_MASKS[_r, _hidden] = 0.0
 
 
 def _rng(clip_id, salt=0):
@@ -78,10 +84,16 @@ class SyntheticBackend:
         start = time.perf_counter()
         w = _world(clip, self.config)
         scanned = np.arange(w["n_scan"], dtype=np.int32) * SCAN_STEP
-        transform = np.tile(np.eye(4, dtype=np.float32), (int(w["valid"].sum()), 1, 1))
+        # The head, 50 cm in front of the camera, turned a little about the vertical axis.
+        yaw = np.radians(_rng(clip.clip_id, 2).normal(0, 12, size=int(w["valid"].sum())))
+        transform = np.tile(np.eye(4, dtype=np.float32), (len(yaw), 1, 1))
+        transform[:, 0, 0] = transform[:, 2, 2] = np.cos(yaw)
+        transform[:, 0, 2], transform[:, 2, 0] = np.sin(yaw), -np.sin(yaw)
+        transform[:, 2, 3] = -50.0
         return {
             "n_frames": np.int64(w["n_frames"]),
             "fps": np.float64(30.0),
+            "read_fps": np.float64(30.0),
             "frame_size": np.array([720, 1280], dtype=np.int64),
             "scanned_idx": scanned,
             "face": w["face"],
@@ -93,13 +105,15 @@ class SyntheticBackend:
             "seconds": np.float64(time.perf_counter() - start),
         }
 
-    def second_pass(self, clip, frames, pass1):
+    def second_pass(self, clip, frames, pass1, occlude=False):
         w = _world(clip, self.config)
         m = len(frames)
         rng = _rng(clip.clip_id, 1)
         face_features = np.full((m, FACE_DIM), np.nan, dtype=np.float32)
         face_found = np.zeros(m, dtype=bool)
         learned = np.zeros((m, LEARNED_DIM), dtype=np.float32)
+        crops = np.zeros((m, CROP_SIZE, CROP_SIZE), dtype=np.uint8)
+        occluded = np.zeros((m, len(OCCLUSION_REGIONS), LEARNED_DIM), dtype=np.float32)
         for i, frame in enumerate(frames):
             scan = int(frame) // SCAN_STEP
             if _hash(clip.clip_id, frame) != int(pass1["frame_hash"][scan]):
@@ -114,8 +128,11 @@ class SyntheticBackend:
                 face_found[i] = True
             hidden = np.concatenate([blend, w["landmarks"][scan, :6].reshape(-1)])[:64]
             learned[i] = np.tanh(hidden @ LEARNED_PROJECTION + noise.normal(0, 0.05, LEARNED_DIM))
+            crops[i] = noise.integers(0, 256, size=(CROP_SIZE, CROP_SIZE))
+            if occlude:
+                occluded[i] = np.tanh((REGION_MASKS * hidden) @ LEARNED_PROJECTION)
         del rng
-        return {
+        out = {
             "frame_idx": np.array(frames, dtype=np.int32),
             "face_features": face_features,
             "face_found": face_found,
@@ -123,4 +140,9 @@ class SyntheticBackend:
             "learned": learned,
             "learned_seconds": np.full(m, 1e-4),
             "crop_box": np.zeros((m, 4), dtype=np.int32),
+            "crop48": crops,
+            "occluded_seconds": np.full(m, 1e-4 if occlude else 0.0),
         }
+        if occlude:
+            out["learned_occluded"] = occluded
+        return out

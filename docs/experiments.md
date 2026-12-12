@@ -8,11 +8,12 @@ Run log for real runs. Synthetic test runs are not logged here.
 
 Every entry must hold to these rules, or say explicitly where it departs from them:
 
-- **One command.** `python scripts/run_pipeline.py --config configs/study.yaml`, from a clean commit. The run records the commit, config hash, library versions and data fingerprint, and refuses to continue if any of them changes. Record the `run_dir`.
+- **One command.** `python scripts/run_pipeline.py --config configs/study.yaml`, from a clean commit. The run records the config hash, library versions, data fingerprint (with the model weights' hashes) and ethics approval, and refuses to continue if any of them changes. Each stage is locked to its own code from when it started, and every session's commit is recorded. Record the `run_dir`.
+- **Redone work.** Any `--retry_failed` or `--redo` is listed in the entry with the reason (the ledger records each reset, and the old outputs are kept under `superseded/`).
 - **Design fixed in code.** 16 selection conditions, 2 feature arms, 4 combinations, 3 classifiers, 5 versions (seeds 42–46), 2 datasets: 3,840 runs. Nothing is tuned.
 - **Common clip set.** Every condition, version and arm is trained and evaluated on the same clips per dataset and split (`<run_dir>/features/<dataset>/<split>/common_clips.txt`). Exclusions are listed by reason and level.
 - **Analysis.** Families 1–9 (1,188 comparisons), reliable / equivalent / combined outcomes, replicability and generalization as in §4.6. Results go to `<run_dir>/analysis/`. The best configuration is chosen on validation only.
-- **Ethics.** No clip is processed before approval. Landmark overlays and frames are never published or committed.
+- **Ethics.** Approved 11 December 2026; the reference is in `configs/study.yaml`. Landmark overlays, frames and the 48 × 48 crops are never published or committed.
 
 ### Entry template
 
@@ -28,7 +29,7 @@ Every entry must hold to these rules, or say explicitly where it departs from th
 
 ### Runs
 
-None yet (waiting for ethics approval).
+None yet. The smoke run on a subset of the clips on disk (`configs/smoke.yaml`) is a check of the pipeline, not a result, and is not logged here.
 
 ---
 

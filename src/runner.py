@@ -10,6 +10,10 @@
 * The first Ctrl+C (or SIGTERM) stops new units from starting and lets running units
   finish. A second Ctrl+C stops at once. Either way, running the same command again
   continues where the run stopped.
+* ``control.json`` (``control.py``) can pause the run (no new unit starts), freeze it
+  (the workers are suspended too) or stop it, from the monitor or a second terminal.
+* A unit's timeout counts only time it could run: time paused or frozen, and gaps of
+  more than SLEEP_GAP seconds in the main loop (the computer slept), are left out.
 """
 
 import importlib
@@ -17,6 +21,7 @@ import multiprocessing as mp
 import os
 import signal
 import sys
+import threading
 import time
 import traceback
 from datetime import datetime
@@ -26,6 +31,11 @@ from pathlib import Path
 from tqdm import tqdm
 
 from checkpoint import FAILED, MAX_ATTEMPTS
+from control import HOLD, resume, suspend
+
+# A main-loop tick normally takes at most half a second. A longer gap means the computer
+# slept or hibernated, and that time doesn't count toward any unit's timeout.
+SLEEP_GAP = 30.0
 
 
 class StopRequested(Exception):
@@ -62,11 +72,15 @@ class StopFlag:
     def _handle(self, signum, frame):  # noqa: ARG002
         if self.requested:
             raise KeyboardInterrupt
+        self.request()
+
+    def request(self, source="Ctrl+C"):
+        if self.requested:
+            return
         self.requested = True
-        tqdm.write(
-            "\nStopping after the units now running finish. Press Ctrl+C again to stop at "
-            "once. Either way, run the same command again to continue."
-        )
+        again = " Press Ctrl+C to stop at once." if source == "Ctrl+C" else ""
+        tqdm.write(f"\nStop requested ({source}): stopping after the units now running finish."
+                   f"{again} Run the same command again to continue.")
 
 
 # --------------------------------------------------------------------------------------
@@ -91,6 +105,16 @@ class Progress:
         self.done = 0
         self.total = 0
         self._last_log = 0.0
+        # For live.json (live.py): what each worker is doing, and the run's state.
+        self.lock = threading.Lock()
+        self.state = "running"
+        self.stage_label = None
+        self.unit_name = None
+        self.n_stages = n_stages
+        self.stage_index = 0
+        self.workers = {}            # slot -> {"unit", "since", "pid", "inner"}
+        self._rate_start = None      # (monotonic time, done) when this session's stage began
+        self.paused_seconds = 0.0    # time held in this stage, left out of the rate
 
     def log(self, text):
         stamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -98,10 +122,15 @@ class Progress:
             f.write(f"{stamp} {text}\n")
 
     def begin_stage(self, index, n_stages, name, label, total, done, failed, unit, weight=1):
-        self.stage_name = name
-        self.failed = failed
-        self.weight = weight
-        self.done, self.total = done, total
+        with self.lock:
+            self.stage_name = name
+            self.stage_label, self.unit_name, self.stage_index = label, unit, index
+            self.failed = failed
+            self.weight = weight
+            self.done, self.total = done, total
+            self.workers = {}
+            self._rate_start = (time.monotonic(), done)
+            self.paused_seconds = 0.0
         self.overall.set_description_str(f"Stage {index}/{n_stages} {name}")
         self.overall.n = index - 1
         self.overall.refresh()
@@ -126,7 +155,48 @@ class Progress:
             self._last_log = now
             self.log(f"{self.stage_name}: {self.done}/{self.total} done, {self.failed} failed")
 
+    def worker_busy(self, slot, unit, pid):
+        with self.lock:
+            self.workers[slot] = {"unit": unit, "since": time.time(), "pid": pid, "inner": None}
+
+    def worker_idle(self, slot, pid=None):
+        with self.lock:
+            self.workers[slot] = {"unit": None, "since": time.time(), "pid": pid, "inner": None}
+
+    def set_state(self, state):
+        with self.lock:
+            self.state = state
+
+    def add_paused(self, seconds):
+        with self.lock:
+            self.paused_seconds += seconds
+
+    def snapshot(self):
+        """What the stage is doing now, for live.json. Safe to call from another thread."""
+        with self.lock:
+            rate = left = None
+            if self._rate_start is not None:
+                start, done0 = self._rate_start
+                elapsed = time.monotonic() - start - self.paused_seconds
+                made = (self.done - done0) / max(self.weight, 1)
+                if made > 0 and elapsed > 0:
+                    rate = made / elapsed                     # units per second
+                    left = (self.total - self.done) / max(self.weight, 1) / rate
+            return {
+                "state": self.state,
+                "stage": self.stage_name, "stage_index": self.stage_index, "n_stages": self.n_stages,
+                "label": self.stage_label, "unit": self.unit_name,
+                "done": self.done // max(self.weight, 1), "total": self.total // max(self.weight, 1),
+                "failed": self.failed, "rate_per_hour": rate * 3600 if rate else None,
+                "seconds_left": left,
+                "workers": {str(slot): {**w, "running_seconds": (time.time() - w["since"]) if w["unit"] else None}
+                            for slot, w in sorted(self.workers.items())},
+            }
+
     def inner_update(self, slot, label, i, total):
+        with self.lock:
+            if slot in self.workers:
+                self.workers[slot]["inner"] = {"label": label, "i": i, "total": total}
         if not self.enabled:
             return
         entry = self.inner.get(slot)
@@ -145,6 +215,9 @@ class Progress:
             entry[0].close()
 
     def end_stage(self):
+        with self.lock:
+            self.workers = {}
+            self._rate_start = None
         for slot in list(self.inner):
             self.inner_close(slot)
         if self.stage_bar is not None:
@@ -212,7 +285,13 @@ class _PipeReporter:
 
 
 def _worker_main(conn, fn_path, init_path, init_args, threads, src_dir):
-    signal.signal(signal.SIGINT, signal.SIG_IGN)
+    # Ctrl+C (and, on Windows, Ctrl+Break) reaches every process of the console. Only
+    # the main process decides what a stop means, so workers ignore both and finish
+    # their unit; the main process stops them when it has to.
+    for name in ("SIGINT", "SIGBREAK"):
+        sig = getattr(signal, name, None)
+        if sig is not None:
+            signal.signal(sig, signal.SIG_IGN)
     _set_thread_env(threads)
     if src_dir not in sys.path:
         sys.path.insert(0, src_dir)
@@ -256,7 +335,7 @@ class _Worker:
         self.process.start()
         child.close()
         self.key = None
-        self.started = None
+        self.started = None      # time.monotonic() when the unit started, moved on by pauses
         message = self.conn.recv()  # wait until its models are loaded
         if message[0] == "init_error":
             self.process.join(5)
@@ -264,7 +343,7 @@ class _Worker:
 
     def send(self, key, task):
         self.key = key
-        self.started = time.time()
+        self.started = time.monotonic()
         self.conn.send((key, task))
 
     def stop(self, graceful=True):
@@ -281,7 +360,7 @@ class _Worker:
 
 
 def run_units(stage, tasks, fn_path, ledger, progress=None, stop=None, workers=0,
-              timeout=None, init_path=None, init_args=(), threads=1, on_result=None):
+              timeout=None, init_path=None, init_args=(), threads=1, on_result=None, control=None):
     """Runs every unit of ``tasks`` (key -> task) not yet done, in key order.
 
     ``fn(task, state, report)`` returns ``{"ok": bool, "outputs": [...], "info": {...},
@@ -289,13 +368,17 @@ def run_units(stage, tasks, fn_path, ledger, progress=None, stop=None, workers=0
     done only after the function has written them atomically.
 
     Failed units are retried once at the end of the stage, then left as failed and
-    reported. Returns the number of units still failed.
+    reported. Returns the number of units still failed. ``control`` (a
+    ``control.Control``) can hold or stop the run.
     """
     stop = stop or StopFlag()
     ledger.add(stage, list(tasks))
     for attempt in range(MAX_ATTEMPTS):
         todo = [key for key in ledger.todo(stage) if key in tasks]
         if not todo:
+            break
+        wait_while_held(control, stop, progress)
+        if stop.requested:
             break
         if attempt > 0 and progress is not None:
             progress.log(f"{stage}: retrying {len(todo)} failed units once")
@@ -306,13 +389,44 @@ def run_units(stage, tasks, fn_path, ledger, progress=None, stop=None, workers=0
                 progress.stage_bar.refresh()
         if workers <= 0:
             _run_inline(stage, todo, tasks, fn_path, ledger, progress, stop, init_path,
-                        init_args, threads, on_result)
+                        init_args, threads, on_result, control)
         else:
             _run_pool(stage, todo, tasks, fn_path, ledger, progress, stop, workers, timeout,
-                      init_path, init_args, threads, on_result)
+                      init_path, init_args, threads, on_result, control)
         if stop.requested:
-            raise StopRequested(stage)
+            break
+    if stop.requested:
+        raise StopRequested(stage)
     return len([k for k in ledger.keys(stage, FAILED) if k in tasks])
+
+
+def _apply_stop(control, stop):
+    if control is not None and control.state() == "stop":
+        stop.request("stop from the monitor or --control")
+
+
+def wait_while_held(control, stop, progress):
+    """Waits while the run is paused or frozen, before a new unit or stage starts.
+    Returns the seconds waited."""
+    if control is None:
+        return 0.0
+    _apply_stop(control, stop)
+    if stop.requested or not control.holding():
+        return 0.0
+    start = time.monotonic()
+    if progress is not None:
+        progress.log(f"paused ({control.state()})")
+    while control.holding() and not stop.requested:
+        if progress is not None:
+            progress.set_state("paused" if control.state() == "pause" else "frozen")
+        time.sleep(0.25)
+        _apply_stop(control, stop)
+    waited = time.monotonic() - start
+    if progress is not None:
+        progress.add_paused(waited)
+        progress.set_state("stopping" if stop.requested else "running")
+        progress.log(f"resumed after {waited:.0f} s")
+    return waited
 
 
 def _record(stage, key, result, ledger, progress, on_result):
@@ -332,7 +446,7 @@ _INLINE_STATE = {}
 
 
 def _run_inline(stage, todo, tasks, fn_path, ledger, progress, stop, init_path, init_args,
-                threads, on_result):
+                threads, on_result, control=None):
     fn = resolve(fn_path)
     cache_key = (init_path, repr(init_args))
     if init_path and cache_key not in _INLINE_STATE:
@@ -345,8 +459,12 @@ def _run_inline(stage, todo, tasks, fn_path, ledger, progress, stop, init_path, 
             progress.inner_update(0, label, i, total)
 
     for key in todo:
+        # In the main process, Pause now can only act between units, like Pause.
+        wait_while_held(control, stop, progress)
         if stop.requested:
             break
+        if progress is not None:
+            progress.worker_busy(0, key, os.getpid())
         ledger.start(stage, key)
         start = time.perf_counter()
         try:
@@ -359,11 +477,12 @@ def _run_inline(stage, todo, tasks, fn_path, ledger, progress, stop, init_path, 
         result["seconds"] = time.perf_counter() - start
         if progress is not None:
             progress.inner_close(0)
+            progress.worker_idle(0, os.getpid())
         _record(stage, key, result, ledger, progress, on_result)
 
 
 def _run_pool(stage, todo, tasks, fn_path, ledger, progress, stop, workers, timeout,
-              init_path, init_args, threads, on_result):
+              init_path, init_args, threads, on_result, control=None):
     ctx = mp.get_context("spawn")
     queue = list(todo)
     queue.reverse()  # pop() from the end keeps key order
@@ -379,17 +498,67 @@ def _run_pool(stage, todo, tasks, fn_path, ledger, progress, stop, workers, time
                 os.environ.pop(name, None)
             else:
                 os.environ[name] = value
+    if progress is not None:
+        for worker in pool:
+            progress.worker_idle(worker.slot, worker.process.pid)
+    frozen = False                    # workers suspended by Pause now
+    suspended = []                    # their pids, children included
+    held_since = None                 # monotonic time the hold began
+    last_tick = time.monotonic()
     try:
         while True:
+            # Pause, Pause now and Stop, from control.json. A stop request thaws the
+            # workers, so the running units can finish.
+            _apply_stop(control, stop)
+            state = control.state() if control is not None else "run"
+            hold = state in HOLD and not stop.requested
+            if hold and state == "freeze" and not frozen:
+                suspended, frozen = suspend([w.process.pid for w in pool]), True
+                if progress is not None:
+                    progress.log("frozen: workers suspended")
+            elif frozen and not (hold and state == "freeze"):
+                resume(suspended)
+                suspended, frozen = [], False
+                if progress is not None:
+                    progress.log("workers resumed")
+            if hold and held_since is None:
+                held_since = time.monotonic()
+                if progress is not None:
+                    progress.log(f"paused ({state})")
+            elif not hold and held_since is not None:
+                held, held_since = time.monotonic() - held_since, None
+                if progress is not None:
+                    progress.add_paused(held)
+                    progress.log(f"resumed after {held:.0f} s")
+            if progress is not None:
+                running = any(w.key is not None for w in pool)
+                progress.set_state("stopping" if stop.requested else "frozen" if frozen else
+                                   ("pausing" if running else "paused") if hold else "running")
             for worker in pool:
-                if worker.key is None and queue and not stop.requested:
+                if worker.key is None and queue and not stop.requested and not hold:
                     key = queue.pop()
                     ledger.start(stage, key)
                     worker.send(key, tasks[key])
+                    if progress is not None:
+                        progress.worker_busy(worker.slot, key, worker.process.pid)
             busy = [w for w in pool if w.key is not None]
-            if not busy:
+            if not busy and (not queue or stop.requested):
                 break
-            ready = wait_connections([w.conn for w in busy], timeout=0.5)
+            if busy and not frozen:
+                ready = wait_connections([w.conn for w in busy], timeout=0.5)
+            else:
+                time.sleep(0.25)
+                ready = []
+            # Time that doesn't count toward a timeout: frozen, or the computer asleep.
+            now = time.monotonic()
+            gap = now - last_tick
+            last_tick = now
+            if frozen or gap > SLEEP_GAP:
+                for worker in busy:
+                    worker.started += gap
+                if gap > SLEEP_GAP and progress is not None:
+                    progress.log(f"the computer seems to have slept for {gap:.0f} s; not counted "
+                                 "toward timeouts")
             for worker in busy:
                 if worker.conn not in ready:
                     continue
@@ -406,16 +575,19 @@ def _run_pool(stage, todo, tasks, fn_path, ledger, progress, stop, workers, time
                     worker.key = None
                     if progress is not None:
                         progress.inner_close(worker.slot)
+                        progress.worker_idle(worker.slot, worker.process.pid)
                     _record(stage, key, result, ledger, progress, on_result)
                     continue
                 # The worker died (crash, out of memory): fail its unit and replace it.
                 key = worker.key
                 _record(stage, key, {"ok": False, "message": "worker process died",
                                      "info": {"status": "error"}}, ledger, progress, on_result)
-                pool[pool.index(worker)] = _replace(ctx, worker, fn_path, init_path,
-                                                    init_args, threads)
-            if timeout:
-                now = time.time()
+                fresh = _replace(ctx, worker, fn_path, init_path, init_args, threads)
+                pool[pool.index(worker)] = fresh
+                if progress is not None:
+                    progress.worker_idle(fresh.slot, fresh.process.pid)
+            if timeout and not frozen:
+                now = time.monotonic()
                 for worker in [w for w in pool if w.key is not None]:
                     if now - worker.started > timeout:
                         key = worker.key
@@ -423,9 +595,13 @@ def _run_pool(stage, todo, tasks, fn_path, ledger, progress, stop, workers, time
                                              "info": {"status": "timeout"},
                                              "seconds": now - worker.started},
                                 ledger, progress, on_result)
-                        pool[pool.index(worker)] = _replace(ctx, worker, fn_path, init_path,
-                                                            init_args, threads)
+                        fresh = _replace(ctx, worker, fn_path, init_path, init_args, threads)
+                        pool[pool.index(worker)] = fresh
+                        if progress is not None:
+                            progress.inner_close(fresh.slot)
+                            progress.worker_idle(fresh.slot, fresh.process.pid)
     except KeyboardInterrupt:
+        resume(suspended)
         for worker in pool:
             if worker.key is not None:
                 ledger.release(stage, worker.key)
@@ -433,8 +609,11 @@ def _run_pool(stage, todo, tasks, fn_path, ledger, progress, stop, workers, time
         pool = []
         raise
     finally:
+        resume(suspended)
         for worker in pool:
             worker.stop(graceful=True)
+        if progress is not None:
+            progress.set_state("stopping" if stop.requested else "running")
 
 
 def _replace(ctx, worker, fn_path, init_path, init_args, threads):
