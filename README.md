@@ -2,7 +2,7 @@
 
 Student engagement detection from video. The thesis asks how much **which frames** reach a classifier matters: five frame-selection rules (positional, random, velocity peaks, Bayesian online changepoints, and a learned attention selector) at 3, 5 and 7 frames, plus Start-Middle-End, on EngageNet and DAiSEE. The task is Highly-Engaged (level 3) against levels 0–2. Chapter 4 of the manuscript (`dlsu-manuscript/`) is the design, and [docs/implementation-spec.md](docs/implementation-spec.md) says how the code implements it.
 
-The preliminary study (ICCE 2026, [paper/](paper/)) used earlier code, kept at the git tag `prelim-icce2026`.
+The preliminary study (ICCE 2026, [papers/icce2026/](papers/icce2026/)) used earlier code, kept at the git tag `prelim-icce2026`.
 
 > **Ethics.** The study is approved (11 December 2026). The real backend refuses to read any clip unless the config names the approval (`ethics_approval:`). No image of a participant may appear in any publication, and landmark overlays, frames and the 48 × 48 face crops stay on this computer.
 
@@ -84,7 +84,12 @@ configs/             study.yaml (the real run), smoke.yaml (a few real clips), s
 tests/               pytest, synthetic data only
 assets/              MediaPipe face and pose landmarker models
 docs/                implementation-spec.md, experiments.md (run log), methodology-and-results.md (preliminary study)
-dlsu-manuscript/     the thesis manuscript (LaTeX)
-paper/               the ICCE 2026 paper (LaTeX)
+dlsu-manuscript/     the thesis manuscript (LaTeX), with its ethics forms, notes and the three published papers
+papers/icce2026/     the ICCE 2026 paper (LaTeX) and its presentation
+milestones/          finished deliverables, kept for the record: the OCE (Oct 2026), the proposal defense
+                     (Nov 2026: deck, storyboard, figures, panel report, manuscript diffs, revisions form),
+                     the NAIST application abstract and the MSLABS4 meeting notes
 data/, artifacts/    local only, never committed
 ```
+
+The manuscript as it stood after the proposal defense, with its dated snapshots (`dlsu-manuscript/versions/`), is at the git tag `proposal-defended`. Pre-remediation code and results are at commit `f0d514a`.

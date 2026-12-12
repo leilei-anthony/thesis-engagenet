@@ -124,7 +124,7 @@ Rules return positions into V, sorted and distinct.
   - **Score:** s→_t = P(r_{t+6} = 7), from the forward pass. The backward score is the reversed-order score of the same boundary (shifted by one). The two are averaged.
   - **Scoring range:** only frames with 0-based t ∈ [7, r − 7] within a run are scored; the rest get 0. So a run needs at least 14 frames.
   - **Selection:** as for velocity peaks.
-  - **Check:** on 1-D signals this matches the defended illustration code to 1e-12 (`proposal-defense/figures/src/charts.py`).
+  - **Check:** on 1-D signals this matches the defended illustration code to 1e-12 (`milestones/2026-11-proposal-defense/figures/src/charts.py`).
 - **Learned:** `select_from_scores(weights, scan_pos, k)` takes per-frame attention weights and selects from them as for the content-based rules.
 - **`select_clip`** returns every condition's selection for one clip. The random and learned conditions are `{version: positions}`.
 

@@ -35,7 +35,7 @@ None yet. The smoke run on a subset of the clips on disk (`configs/smoke.yaml`) 
 
 ## Preliminary study (ICCE 2026, code at tag `prelim-icce2026`)
 
-Pre-remediation runs are in [archive/docs/EXPERIMENTS.md](../archive/docs/EXPERIMENTS.md). Those were computed on mismatched evaluation sets and should not be compared with entries here.
+Pre-remediation runs are in `archive/docs/EXPERIMENTS.md` at commit `f0d514a` (the `archive/` folder was removed on 12 December 2026). Those were computed on mismatched evaluation sets and should not be compared with entries here.
 
 ### Protocol
 

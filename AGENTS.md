@@ -27,4 +27,4 @@ Welcome to the `thesis-engagenet` workspace! This file contains development guid
 
 4. **Experiment Logs**:
    - Always document real runs in [docs/experiments.md](docs/experiments.md), following its protocol and entry template.
-   - Do not add to or cite `archive/`. It holds superseded pre-remediation material (see [archive/README.md](archive/README.md)).
+   - Pre-remediation material (before the ICCE study's corrected protocol) is only in git history, at commit `f0d514a`. Do not cite it.

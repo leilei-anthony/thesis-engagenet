@@ -37,7 +37,7 @@ You play the three members of a DLSU thesis proposal defense panel reviewing the
 
 ## Rules
 - Do not edit any file except your review. Do not run git.
-- Never use or cite `archive/`.
+- Never use or cite pre-remediation material (git history before the corrected protocol, commit `f0d514a`).
 - Don't reopen decisions the user has settled; your task prompt lists them. Put disagreement under "Notes on settled decisions".
 
 ## Output

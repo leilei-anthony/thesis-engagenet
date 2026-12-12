@@ -177,11 +177,11 @@ def test_bocpd_minimum_run_is_two_lags():
 
 
 def test_bocpd_matches_the_defended_illustration():
-    """Same numbers as _bocpd_two_way in proposal-defense/figures/src/charts.py (1-D)."""
+    """Same numbers as _bocpd_two_way in milestones/2026-11-proposal-defense/figures/src/charts.py (1-D)."""
     import importlib.util
     from pathlib import Path
 
-    path = Path(__file__).resolve().parents[1] / "proposal-defense/figures/src/charts.py"
+    path = Path(__file__).resolve().parents[1] / "milestones/2026-11-proposal-defense/figures/src/charts.py"
     if not path.exists():
         pytest.skip("illustration code not present")
     pytest.importorskip("matplotlib")

@@ -35,7 +35,7 @@ The study asks whether choosing frames by their content beats choosing them by p
 
 ## Rules
 - Do not edit any file except your review. Do not run git.
-- Never use or cite `archive/`.
+- Never use or cite pre-remediation material (git history before the corrected protocol, commit `f0d514a`).
 - Do not reopen decisions the user has already settled; your task prompt lists them. If you think a settled decision is harmful, add it under "Notes on settled decisions" with your reason, separate from the main issues.
 - Be concrete. For every issue, give the location (file:line or section), why it matters to a reviewer, severity (major / minor), and a specific, feasible fix that fits a thesis due by late March 2027.
 

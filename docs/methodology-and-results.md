@@ -284,4 +284,4 @@ The prior revision reported AU features dominating 10-of-15. On the restricted s
 - **Implementation:** `src/dataset.py` (restriction, ordering, padding), `src/model.py` (readouts), `src/train.py` (seeding, SMOTE), `src/train_traditional.py`, `src/evaluate.py`.
 - **Environment:** Apple M1 (8 cores, 8 GB), macOS 26.5.2, PyTorch 2.5.1, Python 3.10.20, scikit-learn 1.7.2.
 - **Prior revision:** preserved at commit `f0d514a`.
-- **Not re-run under the corrected protocol:** [`archive/docs/EXPERIMENTS.md`](../archive/docs/EXPERIMENTS.md) — do not cite alongside this document.
+- **Not re-run under the corrected protocol:** `archive/docs/EXPERIMENTS.md` at commit `f0d514a` — do not cite alongside this document.
