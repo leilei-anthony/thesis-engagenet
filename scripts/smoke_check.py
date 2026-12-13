@@ -16,6 +16,7 @@ Checks, each reported as PASS, FAIL or INFO:
    data/processed/
    {5,7}-changepoint-*.csv. The preliminary study used MediaPipe 0.10.9 and this
    environment has a newer version, so small differences in the landmarks can move a peak.
+   Skipped, with a note, when those files are not on disk.
 5. Cost (INFO): seconds per clip in pass 1, seconds per frame in pass 2, peak memory of
    the workers, and a projection for the full study at the configured number of workers.
 
@@ -179,6 +180,14 @@ def check_parity(run_dir, clips):
         return
     from stages.common import safe_name
 
+    processed = REPO_ROOT / "data" / "processed"
+    missing = [f"{k}-changepoint-{s}.csv" for k in (5, 7) for s in SPLITS
+               if not (processed / f"{k}-changepoint-{s}.csv").exists()]
+    if missing:
+        report("parity with the preliminary study", "INFO",
+               f"skipped: the preliminary study's frame choices are not in {processed} "
+               f"(missing {', '.join(missing)})")
+        return
     single_run = {row["key"].split("/", 2)[2] for row in ledger_rows(run_dir, "select")
                   if row["key"].startswith("engagenet/") and row["status"] == "done"
                   and row["info"].get("n_runs") == 1}

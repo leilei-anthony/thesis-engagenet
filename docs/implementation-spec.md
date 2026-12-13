@@ -6,7 +6,7 @@ When this spec and the manuscript disagree, **the manuscript wins**. Section 7 l
 
 The preliminary study's code is kept at the tag `prelim-icce2026`; the old scripts are removed from `main` (D36).
 
-**Status (14 December 2026):** ethics approval is granted. All tests pass on this Windows PC (105 unit tests and 8 end-to-end tests on made-up clips, rerun on 14 December in the rebuilt environment), and a smoke run on 133 real clips passed every check (§6). Clips stored above 30 fps are read at 30 fps (§7, item 17). Since 14 December every labeled clip of both datasets has its video, read from `C:/Users/PC/Desktop/dlsu-thesis/Datasets`, and the counts match Tables 4.2–4.3. The main run waits for the §4.3 sentence on reading at 30 fps and a new smoke run, since the first one's folder was deleted. The code no longer checks for an ethics approval reference (removed 14 December, at the proponent's decision, since the study is approved).
+**Status (14 December 2026):** ethics approval is granted. All tests pass on this Windows PC (113 unit tests and 8 end-to-end tests on made-up clips, rerun on 14 December in the rebuilt environment), and a smoke run on 133 real clips passed every check (§6). Clips stored above 30 fps are read at 30 fps (§7, item 17). Since 14 December every labeled clip of both datasets has its video, read from `C:/Users/PC/Desktop/dlsu-thesis/Datasets`, and the counts match Tables 4.2–4.3. The main run waits for the §4.3 sentence on reading at 30 fps and a new smoke run, since the first one's folder was deleted. The code no longer checks for an ethics approval reference (removed 14 December, at the proponent's decision, since the study is approved).
 
 ---
 
@@ -411,12 +411,12 @@ C11 (new analysis) and C13 (environment) are superseded by Sections 3.9 and 4.
 
 ## 6. Verification and run order
 
-**Tests** (all pass on this Windows PC as of 14 December, in the environment rebuilt that day: 105 unit tests in 80 s and 8 end-to-end tests in 18 minutes. The end-to-end tests keep a POSIX branch for macOS and Linux, which was not rerun this round):
+**Tests** (all pass on this Windows PC as of 14 December, in the environment rebuilt that day: 113 unit tests in 75 s and 8 end-to-end tests in 18 minutes. The end-to-end tests keep a POSIX branch for macOS and Linux, which was not rerun this round):
 ```
 conda run -n thesis-engagenet python -m pytest -m "not slow"     # unit tests, about a minute and a half
 conda run -n thesis-engagenet python -m pytest -m slow           # end-to-end, about 20 minutes
 ```
-The unit tests also cover the code locks (`test_codelock.py`), the cues (`test_cues.py`), the face regions (`test_face_regions.py`), pausing, freezing, stopping, the live status and the monitor with its token (`test_control_monitor.py`), and the run lock (`test_runlock.py`: a second process is refused, and a hard-killed holder leaves no stale lock). The end-to-end tests:
+The unit tests also cover the code locks (`test_codelock.py`), the cues (`test_cues.py`), the face regions (`test_face_regions.py`), pausing, freezing, stopping, the live status and the monitor with its token (`test_control_monitor.py`), the run lock (`test_runlock.py`: a second process is refused, and a hard-killed holder leaves no stale lock), and the landmark check's viewer (`test_landmark_check.py`). The end-to-end tests:
 - run the whole pipeline on made-up clips;
 - kill it at random moments (SIGKILL of the process group, or `taskkill /T /F` on Windows), resume, and require identical results and no unit left undone. Most sessions are killed 0–4 s after finishing their first unit, so kills land inside every stage. Every fourth is killed at a random time, so kills also land during start-up and between stages;
 - check that one Ctrl+C (Ctrl+Break on Windows) stops cleanly, and that `--status` and the progress log continue from the units already done;
@@ -441,6 +441,8 @@ Costs:
 
 At these rates the full extraction (19,777 clips) takes about 14 hours with 6 workers: about 6 for pass 1 and 8 for pass 2. It may take somewhat less with the 8 workers in `study.yaml`. The first smoke run, which still read every second stored frame, needed 233 s per 1,000-fps clip.
 
+**Smoke rerun (14 December, in the rebuilt environment, with the data read from `C:/Users/PC/Desktop/dlsu-thesis/Datasets`):** 133 clips (68 EngageNet, 65 DAiSEE) went through every stage in 11 minutes with no failure, and one clip again had no `k`-BOCPD peak. Every check passed. The parity check was skipped, because `data/processed/` is not on disk. Pass 1 took a median of 7.0 s per clip (95th percentile 11.8 s). Pass 2 took 0.018 s per frame for MediaPipe and 0.084 s for EmotiEffNet, with about 71 frames per clip. Workers peaked at 0.94 GB each. The projection for the full extraction is 9.8 hours with the 8 workers in `study.yaml`, a lower bound, since per-clip times rise when more workers share the CPU.
+
 **Before the main run, in this order:**
 1. Approve the §4.3 sentence on clips read at 30 fps (§7, item 17).
 2. Rerun the smoke run on the data's new location (`configs/smoke.yaml`, then `scripts/smoke_check.py`).
@@ -451,7 +453,11 @@ At these rates the full extraction (19,777 clips) takes about 14 hours with 6 wo
    - Six training workers therefore need up to about 24 GB of the 32 GB.
    - With 1,280 training units, training takes at most about two days, since the check measured the widest units. The selectors were not measured at full size.
    - `workers` and `train_workers` can be changed between sessions. `threads_per_worker` can't, since it is in the config hash.
-4. **Landmark check (§4.3):** 100 random selected frames per split and dataset, overlaid and rated by eye. It needs only pass 1 and selection: `--until select`. It is not yet scripted (next round).
+4. **Landmark check (§4.3):** 100 random selected frames per split and dataset, overlaid and rated by eye. It needs only pass 1 and selection, so the first session runs `--until select`. Then `python scripts/landmark_check.py --config configs/study.yaml` shows each frame with its first-pass landmarks in an OpenCV window and saves a rating per key press (1 correct, 2 partly misplaced, 3 failed), so it can be stopped and resumed. `--summary` gives each split's failed share with its exact 95% interval and flags more than 10 failed of 100. `--round 2` draws 100 new frames per split for the repeated check.
+   - **The frames** are those pass 2 will extract: for each clip that passed selection, the union over conditions and versions. They are drawn uniformly over (clip, frame) pairs with a fixed seed, and the draw is saved before any rating.
+   - **Each frame** is read from its video and must match the first pass's hash of it, so the landmarks are drawn on the frame they were found in. The clip's engagement level is not shown.
+   - **Nothing is saved but the ratings** (`<run_dir>/checks/landmark_check/`), and no frame or overlay is written to disk (§4.8).
+   - **Tested** in `tests/test_landmark_check.py`. On the smoke run's 600 sampled frames, 73 of them from 1,000-fps clips, every frame matched its first-pass hash, and each took about 0.03 s to load and draw.
 5. The full run: `python scripts/run_pipeline.py --config configs/study.yaml`, watched with `python scripts/monitor.py --config configs/study.yaml`. `--until assemble` finishes extraction first, if wanted.
 6. Log the run in `docs/experiments.md`.
 
