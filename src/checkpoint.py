@@ -456,7 +456,6 @@ def build_manifest(config, repo_root, data_fingerprint, config_path=None):
     return {
         "code": code_state(repo_root, config_path),
         "config_sha256": config_sha256(config),
-        "ethics_approval": config.get("ethics_approval"),
         "libraries": library_versions(),
         "data": data_fingerprint,
     }

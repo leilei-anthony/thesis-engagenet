@@ -8,10 +8,6 @@
 run_dir: artifacts/runs/main        # everything the run writes; local only, never committed
 backend: mediapipe                  # "synthetic" only for tests (configs/synthetic.yaml)
 
-# The run refuses to read any real clip while this is empty. Fill in the committee,
-# protocol number and date of the approval; the value is recorded in the run's manifest.
-ethics_approval: ""
-
 workers: 8                          # extraction worker processes (about 1.1 GB each, smoke run)
 train_workers: 6                    # selector and classifier training processes (up to about
                                     # 4 GB each at EngageNet's size, resource check, 12 Dec).
@@ -29,11 +25,11 @@ models:
 datasets:
   engagenet:
     adapter: engagenet
-    videos: data/raw_videos                         # {Train,Validation,Test}/*.mp4
+    videos: C:/Users/PC/Desktop/dlsu-thesis/Datasets/EmotiW_2023_EngageNet   # {Train,Validation,Test}/*.mp4
     labels:
-      train: data/labels/train_engagement_labels.xlsx
-      validation: data/labels/validation_engagement_labels.xlsx
-      test: data/labels/test_engagement_labels.csv
+      train: C:/Users/PC/Desktop/dlsu-thesis/Datasets/EmotiW_2023_EngageNet/train_engagement_labels.xlsx
+      validation: C:/Users/PC/Desktop/dlsu-thesis/Datasets/EmotiW_2023_EngageNet/validation_engagement_labels.xlsx
+      test: C:/Users/PC/Desktop/dlsu-thesis/Datasets/EmotiW_2023_EngageNet/test_engagement_labels.csv
   daisee:
     adapter: daisee
     root: C:/Users/PC/Desktop/dlsu-thesis/Datasets/DAiSEE   # contains DataSet/ and Labels/

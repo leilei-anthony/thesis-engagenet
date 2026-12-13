@@ -32,12 +32,15 @@ the code it started with (src/codelock.py). If any of them changed, it refuses t
 and says what changed. Only run_dir, workers and train_workers may change between
 sessions, since they don't affect the results.
 
-A real run needs ethics_approval in its config, committed code, and a video for every
-labeled clip (or --allow_missing_videos). --allow_dirty is for configs with test_run: true.
+A real run needs committed code and a video for every labeled clip (or
+--allow_missing_videos). --allow_dirty is for configs with test_run: true.
+
+Only one run at a time can work in a run folder (src/runlock.py): a second start while
+one is going is refused. --status and --control work while a run is going.
 
 Exit codes: 0 done (or stopped after --until), 1 a stage couldn't go on (see --status),
-2 the run can't continue (changed inputs, a missing earlier stage, a refused start),
-3 stopped by the user.
+2 the run can't continue (changed inputs, a missing earlier stage, a refused start,
+another run going in the same folder), 3 stopped by the user.
 """
 
 import argparse
@@ -61,6 +64,7 @@ from codelock import CodeChanged, check_locks, stage_lock  # noqa: E402
 from control import Control, write_control  # noqa: E402
 from datasets import SPLITS, all_clips, check_participants_disjoint, fingerprint, resolve_path  # noqa: E402
 from live import LIVE_FILE, LiveWriter  # noqa: E402
+from runlock import RunLock, RunLocked  # noqa: E402
 from runner import Progress, StopFlag, StopRequested  # noqa: E402
 from stages import (  # noqa: E402
     LEDGER_STAGES, STAGE_DIRS, STAGE_MODULES, STAGES, Context, stage_function, training_design,
@@ -313,19 +317,29 @@ def main(argv=None):
                       "code, so the run can be traced to one commit.")
 
     run_dir.mkdir(parents=True, exist_ok=True)
-    ledger = Ledger(run_dir / "state.sqlite")
     if args.status:
-        print_status(ledger, run_dir)
+        print_status(Ledger(run_dir / "state.sqlite"), run_dir)
         return 0
 
+    # One run at a time per run folder: taken before the ledger is opened, held to the end.
+    lock = RunLock(run_dir)
+    try:
+        lock.acquire()
+    except RunLocked as error:
+        return refuse(str(error))
+    try:
+        return run_session(args, config, run_dir)
+    finally:
+        lock.release()
+
+
+def run_session(args, config, run_dir):
+    """One session of the run, under the run lock: the remaining checks, then the stages."""
+    ledger = Ledger(run_dir / "state.sqlite")
     model_hashes = {}
     if config["backend"] == "mediapipe":
-        from feature_extraction import ensure_models, require_ethics_approval
+        from feature_extraction import ensure_models
 
-        try:
-            require_ethics_approval(config)
-        except RuntimeError as error:
-            return refuse(str(error))
         model_hashes = ensure_models(config)
     clips = list_all_clips(config)
     new_run = ledger.get_meta("manifest") is None

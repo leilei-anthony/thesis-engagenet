@@ -1,5 +1,5 @@
-"""A made-up stand-in for the extraction backend, for testing the pipeline before ethics
-approval. No video is read: each clip's first- and second-pass outputs are generated
+"""A made-up stand-in for the extraction backend, for testing the pipeline without any
+real clip. No video is read: each clip's first- and second-pass outputs are generated
 from its id, in the same format as ``feature_extraction.MediaPipeBackend``.
 
 The made-up clips have the features the pipeline must handle: gaps where the face is

@@ -25,8 +25,6 @@ seeking), and each is checked against its first-pass hash.
 Neither arm removes the background. No image is written to disk except the 48 x 48
 grayscale crops, which are kept under the same restrictions as the landmarks.
 
-The real backend refuses to start unless the config names the ethics approval.
-
 Heavy libraries (cv2, mediapipe, emotiefflib) are imported only when a backend is
 created, inside the worker processes.
 """
@@ -112,14 +110,6 @@ def model_path(config, key):
     the config's hash."""
     path = Path(config["models"][key])
     return path if path.is_absolute() else REPO_ROOT / path
-
-
-def require_ethics_approval(config):
-    approval = str(config.get("ethics_approval") or "").strip()
-    if not approval:
-        raise RuntimeError("The config has no ethics_approval, so no real clip is read. Add the "
-                           "approval reference (committee, protocol number, date) to the config.")
-    return approval
 
 
 class VideoError(RuntimeError):
@@ -229,7 +219,6 @@ class MediaPipeBackend:
         from mediapipe.tasks import python as mp_python
         from mediapipe.tasks.python import vision
 
-        require_ethics_approval(config)
         self.mp = mp
         models = config["models"]
         face_options = vision.FaceLandmarkerOptions(

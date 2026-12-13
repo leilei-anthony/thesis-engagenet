@@ -9,7 +9,7 @@ folder listings are read here; no video is opened.
   ``Labels/<Split>Labels.csv``. ``TestLabels.csv`` repeats the validation clips, so the
   intersection matters. Files are a mix of .avi and .mp4, so clips are matched by
   stem. The participant is the participant folder the clip sits in.
-* synthetic: made-up clips for testing the pipeline before ethics approval.
+* synthetic: made-up clips for testing the pipeline without reading any real clip.
 """
 
 import hashlib

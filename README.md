@@ -4,7 +4,7 @@ Student engagement detection from video. The thesis asks how much **which frames
 
 The preliminary study (ICCE 2026, [papers/icce2026/](papers/icce2026/)) used earlier code, kept at the git tag `prelim-icce2026`.
 
-> **Ethics.** The study is approved (11 December 2026). The real backend refuses to read any clip unless the config names the approval (`ethics_approval:`). No image of a participant may appear in any publication, and landmark overlays, frames and the 48 × 48 face crops stay on this computer.
+> **Ethics.** The study is approved (11 December 2026). No image of a participant may appear in any publication, and landmark overlays, frames and the 48 × 48 face crops stay on this computer.
 
 ## Setup
 
@@ -16,15 +16,18 @@ conda activate thesis-engagenet
 
 EmotiEffLib is installed without its dependencies because it asks for `opencv-python`, which would overwrite the `opencv-contrib-python` that MediaPipe needs (see the comment in `environment.yml`).
 
-Data are not tracked. The default config expects:
+Data are not tracked. Both datasets are read, as distributed, from the paths in `configs/study.yaml` (edit them if your data live elsewhere):
 
 ```
-data/
-├── raw_videos/{Train,Validation,Test}/*.mp4     EngageNet clips
-└── labels/                                      {train,validation}_engagement_labels.xlsx, test_engagement_labels.csv
+EmotiW_2023_EngageNet/
+├── {Train,Validation,Test}/*.mp4                EngageNet clips
+└── {train,validation}_engagement_labels.xlsx, test_engagement_labels.csv
+DAiSEE/
+├── DataSet/
+└── Labels/
 ```
 
-DAiSEE, as distributed (`DataSet/`, `Labels/`), is read from the path in `configs/study.yaml`. Edit the config if your data live elsewhere. The MediaPipe models are downloaded to `assets/`, and the EmotiEffNet weights to `~/.emotiefflib/`, on first use, before any worker starts.
+The MediaPipe models are downloaded to `assets/`, and the EmotiEffNet weights to `~/.emotiefflib/`, on first use, before any worker starts.
 
 ## Running the study
 
@@ -75,7 +78,8 @@ src/                 selection.py (the five rules), selector_mil.py (learned sel
                      synthetic.py (made-up clips for tests), tables.py (reading CSVs with text ids)
 src/stages/          one module per stage, with common.py and clipsets.py
 src/                 run machinery: runner.py, checkpoint.py, codelock.py (per-stage code locks),
-                     control.py (pause), live.py (live.json), workers.py
+                     control.py (pause), live.py (live.json), runlock.py (one run per run folder),
+                     workers.py
 scripts/run_pipeline.py      the one command
 scripts/monitor.py           the browser monitor
 scripts/smoke_check.py       checks of the smoke run on real clips

@@ -13,7 +13,10 @@ name: thesis-engagenet
 # pip check then reports only "emotiefflib requires opencv-python", which is expected.
 #
 # The preliminary study (tag prelim-icce2026) used MediaPipe 0.10.9, which is no longer on
-# PyPI. Its environment is kept as thesis-engagenet-prelim for the parity check.
+# PyPI. Its environment, thesis-engagenet-prelim, was lost on 13 Dec 2026 and can't be
+# rebuilt from PyPI, so the preliminary study can't be rerun exactly. The smoke test's
+# parity check doesn't need it: it compares against the preliminary study's saved frame
+# choices (data/processed/{5,7}-changepoint-*.csv).
 channels:
   - conda-forge
 dependencies:

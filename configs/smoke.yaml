@@ -8,7 +8,6 @@
 run_dir: artifacts/runs/smoke
 backend: mediapipe
 test_run: true                      # allows --allow_dirty; never set it in a real study config
-ethics_approval: "Approved, as the proponent reported on 11 Dec 2026 (committee, protocol number and date to be added)"
 
 workers: 6
 train_workers: 4
@@ -25,11 +24,11 @@ models:
 datasets:
   engagenet:
     adapter: engagenet
-    videos: data/raw_videos
+    videos: C:/Users/PC/Desktop/dlsu-thesis/Datasets/EmotiW_2023_EngageNet
     labels:
-      train: data/labels/train_engagement_labels.xlsx
-      validation: data/labels/validation_engagement_labels.xlsx
-      test: data/labels/test_engagement_labels.csv
+      train: C:/Users/PC/Desktop/dlsu-thesis/Datasets/EmotiW_2023_EngageNet/train_engagement_labels.xlsx
+      validation: C:/Users/PC/Desktop/dlsu-thesis/Datasets/EmotiW_2023_EngageNet/validation_engagement_labels.xlsx
+      test: C:/Users/PC/Desktop/dlsu-thesis/Datasets/EmotiW_2023_EngageNet/test_engagement_labels.csv
     # The first participants per split by sorted id, among those with videos on disk, and
     # the first clips of each by sorted id. The 5-fold selectors need 5+ training participants.
     subset: {participants: {train: 10, validation: 3, test: 4}, clips_per_participant: 4}

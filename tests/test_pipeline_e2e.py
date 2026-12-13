@@ -6,6 +6,7 @@
   and every unit is done once.
 * One Ctrl+C stops it cleanly and says how to continue.
 * Paused, frozen and resumed through control.json, it gives the same results.
+* A second start on the same run folder while a run is going is refused.
 * --redo and --retry_failed run work again and give the same results.
 * A changed config, or changed code of a started stage, makes it refuse to continue.
 * It refuses to start with missing videos, or with --allow_dirty on a config that is not
@@ -120,13 +121,14 @@ def interrupt(proc):
 
 def results(run_dir):
     """Every result file, with content, except logs, the ledger, the live status, the
-    pause control and measured times."""
+    pause control, the run lock and measured times."""
     run_dir = Path(run_dir)
     out = {}
     for path in sorted(run_dir.rglob("*")):
         rel = path.relative_to(run_dir).as_posix()
         if (not path.is_file() or ".tmp-" in rel
-                or rel.startswith(("state.sqlite", "progress.log", "live.json", "control.json", "superseded/"))):
+                or rel.startswith(("state.sqlite", "progress.log", "live.json", "control.json", "run.lock",
+                                   "superseded/"))):
             continue
         if rel.endswith(".npz"):
             # Compared by content: zip entries carry the time they were written.
@@ -307,6 +309,12 @@ def test_paused_and_frozen_run_gives_identical_results(reference, tmp_path):
             time.sleep(4)
             live = json.loads((run_dir / "live.json").read_text())
             assert live["state"] in (("frozen",) if state == "freeze" else ("paused", "pausing"))
+            if state == "freeze":
+                # A second start on the same run folder is refused while this one holds it.
+                second = run(config, timeout=300)
+                assert second.returncode == 2, second.stderr
+                assert "another run is already going in this run folder" in second.stderr
+                assert f"process {proc.pid}" in second.stderr
             write_control(run_dir, "run", "test")
         output, _ = proc.communicate(timeout=1800)
     finally:
