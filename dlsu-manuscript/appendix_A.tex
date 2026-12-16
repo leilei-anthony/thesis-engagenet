@@ -33,7 +33,10 @@ in your proposal document (typeset using LaTeX):
 %-- 16 Nov 2026: the proponent's forms in ethics-forms/filled/ (Word files, exported to PDF with Word) replace
 %-- the template's clearance.pdf, general_checklist.pdf and checklist-A.pdf. The Research/Project Ethics
 %-- Review Form (ver. Oct2024c) is the current version of the clearance form for proposals.
-\includepdf[pages=-, scale = 0.9, pagecommand={}, offset = -30 0]{ethics-forms/filled/sityar-ethics-review-form.pdf}
+%-- 14 Dec 2026: the signed form (sityar-ethics-review-form.pdf, 4 form pages plus the e-signature audit
+%-- trail). The panel's "Approved." comment and the x in the Approved box are FreeText annotations, which
+%-- pdfpages drops, so the appendix uses a copy with them flattened into the page (PyMuPDF bake()).
+\includepdf[pages=-, scale = 0.9, pagecommand={}, offset = -30 0]{ethics-forms/filled/sityar-ethics-review-form-signed-flat.pdf}
 
 \includepdf[pages=-, scale = 0.9, pagecommand={}, offset = -30 0]{ethics-forms/filled/sityar-general-ethics-checklist.pdf}
 

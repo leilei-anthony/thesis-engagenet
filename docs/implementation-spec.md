@@ -381,6 +381,23 @@ Each row is labeled `general`, `not replicated` or `inconclusive in both`.
 
 The analysis refuses to run unless all runs have predictions (`analysis.allow_incomplete` is for synthetic tests).
 
+### 3.10 `src/explain.py`, `scripts/explain_classifiers.py`: what the classifiers use (§4.6.11)
+
+Run after the main run has finished, from its saved data. The main run's files are only read. Results, a ledger and a log go to `<run_dir>/explain/`.
+
+```
+python scripts/explain_classifiers.py --config configs/study.yaml     # the same command continues
+```
+
+- **Three phases:** `best` (10 units), `mean` (320 units: feature groups for the MediaPipe arm, face regions for the learned arm) and `concat` (320 units: frame positions, both arms). A unit is one (dataset, arm, condition, version, combination) with its classifiers. `--only <phase>` runs one.
+- **Retraining:** the main run kept predictions, not models. Each classifier is trained again with the same data, seed and threads, and must give its saved test predictions (same classes, scores within 1e-5), or the unit fails.
+- **Shuffling:** 30 shuffles across all test clips of the split, the same ones for every configuration. Recorded: the drop in macro F1, in accuracy, and in the share of each engagement level classified correctly. A clip with fewer than k frames has zeros at the missing positions, and these are shuffled too.
+- **Feature groups:** gaze (8 `eyeLook` blendshapes), eye closure (2 `eyeBlink`), other blendshapes (42), landmarks (1,434), pose (32). The 2 fill indicators are shuffled as a sixth item, since they aren't among the 1,518 values.
+- **SVM:** squared distances add up over columns, so a shuffle only reorders the shuffled columns' part. The unshuffled scores are checked against scikit-learn's in every unit.
+- **Face regions:** one region is covered in all of a clip's selected frames at once. Recorded: the change in the probability of Highly-Engaged (covered minus plain), overall and by level, and the share of clips whose class changes. "Rest" covers far more of the face than the other three.
+- **Refuses to start** if the main run isn't finished, the config or libraries differ from it, or the code has uncommitted edits. Refuses to continue if the code it uses changed.
+- **Tables:** `best_configuration.csv`, `feature_groups.csv`, `face_regions.csv`, `frame_positions.csv`, and a `_by_rule` version of the last three (mean over the three classifiers). No clip or participant ids.
+
 ---
 
 ## 4. Configuration
@@ -416,7 +433,7 @@ C11 (new analysis) and C13 (environment) are superseded by Sections 3.9 and 4.
 conda run -n thesis-engagenet python -m pytest -m "not slow"     # unit tests, about a minute and a half
 conda run -n thesis-engagenet python -m pytest -m slow           # end-to-end, about 20 minutes
 ```
-The unit tests also cover the code locks (`test_codelock.py`), the cues (`test_cues.py`), the face regions (`test_face_regions.py`), pausing, freezing, stopping, the live status and the monitor with its token (`test_control_monitor.py`), the run lock (`test_runlock.py`: a second process is refused, and a hard-killed holder leaves no stale lock), and the landmark check's viewer (`test_landmark_check.py`). The end-to-end tests:
+The unit tests also cover the code locks (`test_codelock.py`), the cues (`test_cues.py`), the face regions (`test_face_regions.py`), pausing, freezing, stopping, the live status and the monitor with its token (`test_control_monitor.py`), the run lock (`test_runlock.py`: a second process is refused, and a hard-killed holder leaves no stale lock), the landmark check's viewer (`test_landmark_check.py`), and the analyses of what the classifiers use (`test_explain.py`). The end-to-end tests:
 - run the whole pipeline on made-up clips;
 - kill it at random moments (SIGKILL of the process group, or `taskkill /T /F` on Windows), resume, and require identical results and no unit left undone. Most sessions are killed 0–4 s after finishing their first unit, so kills land inside every stage. Every fourth is killed at a random time, so kills also land during start-up and between stages;
 - check that one Ctrl+C (Ctrl+Break on Windows) stops cleanly, and that `--status` and the progress log continue from the units already done;
@@ -491,6 +508,9 @@ These are choices Chapter 4 doesn't fix. Each is a protocol decision, so it shou
 | 15 | Full-budget subset re-test | The subset differs by budget, so Holm is applied within family × arm × version among that budget's comparisons. Intervals use the same participant resamples, restricted to the subset's clips | Could state this |
 | 16 | Cue measures (§4.6.8) | Distances in units of the image's longer side. Gaze: iris centers 468/473 against the eye-corner midpoints. Head: angle to the face-to-camera line. Body: only keypoints visible (> 0.5) in both frames. A half-second run is (last − first + 2) / fps | Could add "of the keypoints visible in both frames" |
 | 17 | Clips stored at high frame rates | Of the 6,253 EngageNet videos on disk, 539 are stored at 1,000 fps and 99 at 250 fps, so a 10-s clip has 10,000 or 2,500 frames. In the 1,000-fps clips the picture changes about every 32 frames, so they hold about 30 fps of video padded with near-copies. Read at the stored rate, as the preliminary study did, seven scanned frames would span 14 ms instead of about half a second. **Decided 12 December:** a clip stored above 30 fps is read at 30 fps, taking the frame shown at each 1/30 s (§3, first pass). Clips stored at 8–20 fps (486 on disk) are read frame by frame, so their scanned frames span more time. DAiSEE is 30 fps throughout | One sentence in §4.3, drafted 12 December |
+| 18 | SVM probability (§4.6.11) | The SVM gives a signed distance, not a probability. A logistic curve fitted on the validation clips (Platt scaling) converts it, only for reporting the face regions. Its predicted classes don't change | Needs one sentence |
+| 19 | Number of shuffles and the fill indicators (§4.6.11) | 30 shuffles. The two fill indicators are reported as their own item | State the number, and name the sixth item |
+| 20 | Mean half and change half (§4.6.11) | For a best configuration that uses mean + change, each half is also shuffled alone, as a whole and per feature group. This was added on 16 December, after the results were seen | Report it as exploratory, or leave it out |
 
 ---
 

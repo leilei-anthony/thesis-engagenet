@@ -1,6 +1,6 @@
 # AI-Use Disclosure: Draft for Discussion with Dr. Azcarraga
 
-**Status:** notes only. Nothing goes into the manuscript until the adviser advises on DLSU policy, placement, and wording (your decision, 5 Nov 2026).
+**Status:** superseded on 14 Dec 2026. The disclosure is now in the manuscript: the Declaration of AI Usage after the abstracts (`declaration_ai.tex`) and Appendix C, AI Usage by Section (`appendix_ai_usage.tex`). The draft below is kept for reference only.
 
 ## Why this matters
 

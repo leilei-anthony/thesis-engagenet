@@ -84,6 +84,7 @@ scripts/run_pipeline.py      the one command
 scripts/monitor.py           the browser monitor
 scripts/smoke_check.py       checks of the smoke run on real clips
 scripts/landmark_check.py    the landmark check of §4.3, after --until select
+scripts/explain_classifiers.py   what the classifiers use (§4.6.11), after the run has finished
 scripts/{extraction,experiments,analysis}/   wrappers that run part of the pipeline
 configs/             study.yaml (the real run), smoke.yaml (a few real clips), synthetic.yaml (tests)
 tests/               pytest, synthetic data only
